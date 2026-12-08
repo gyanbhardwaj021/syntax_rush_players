@@ -1,6 +1,34 @@
 import React, { useState } from 'react';
-import { Bot, Send, Sparkles, Trash2, X } from 'lucide-react';
+import { Bot, Check, Copy, Send, Sparkles, Trash2, X } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
+import { FormattedCoachText } from '../FormattedCoachText';
+
+function CopyAnswerButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      className="neu-keycap rounded-lg px-2 py-1 text-[11px] font-semibold flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+      style={{ color: copied ? 'var(--neon-green)' : 'var(--text-muted)' }}
+      aria-label="Copy coach response"
+    >
+      {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+      <span>{copied ? 'Copied' : 'Copy'}</span>
+    </button>
+  );
+}
 
 type PresetCategory = 'speed' | 'symbols' | 'systems' | 'web';
 
@@ -253,9 +281,37 @@ export function AiCoachModal() {
                 <strong style={{ color: 'var(--amber-warn)' }}>Streak Plan:</strong>{' '}
                 {insight.streakTip}
               </p>
-              {insight.aiSummary && (
-                <div className="pt-2 border-t border-black/10 dark:border-white/10 whitespace-pre-line">
-                  {insight.aiSummary}
+              {insight.aiEnhanced && (insight.aiEnglish || insight.aiHinglish || insight.aiSummary) && (
+                <div className="pt-3 mt-1 border-t border-black/10 dark:border-white/10 grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                  {(coachLang === 'both' || coachLang === 'en') && (insight.aiEnglish || insight.aiSummary) && (
+                    <div className={coachLang === 'en' ? 'md:col-span-2 space-y-1.5' : 'space-y-1.5'}>
+                      <span
+                        className="text-xs font-semibold block"
+                        style={{ color: 'var(--cyber-cyan)' }}
+                      >
+                        English Plan
+                      </span>
+                      <FormattedCoachText
+                        text={insight.aiEnglish || insight.aiSummary || ''}
+                        accentColor="var(--cyber-cyan)"
+                      />
+                    </div>
+                  )}
+
+                  {(coachLang === 'both' || coachLang === 'hinglish') && (insight.aiHinglish || insight.aiSummary) && (
+                    <div className={coachLang === 'hinglish' ? 'md:col-span-2 space-y-1.5' : 'space-y-1.5'}>
+                      <span
+                        className="text-xs font-semibold block"
+                        style={{ color: 'var(--neon-green)' }}
+                      >
+                        Hinglish Plan
+                      </span>
+                      <FormattedCoachText
+                        text={insight.aiHinglish || insight.aiSummary || ''}
+                        accentColor="var(--neon-green)"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
               {insight.aiError && (
@@ -333,6 +389,17 @@ export function AiCoachModal() {
           </p>
         )}
 
+        {qaLoading && (
+          <div className="neu-inset rounded-xl p-4 flex items-center justify-between gap-3">
+            <span className="text-xs sm:text-sm font-medium" style={{ color: 'var(--cyber-cyan)' }}>
+              Preparing formatted English &amp; Hinglish answer...
+            </span>
+            <span className="font-code text-xs" style={{ color: 'var(--text-muted)' }}>
+              Groq Mentor
+            </span>
+          </div>
+        )}
+
         {/* Interactive Bilingual Q&A Conversation History */}
         {qaHistory.length > 0 && (
           <div className="flex flex-col gap-3">
@@ -351,50 +418,72 @@ export function AiCoachModal() {
               </button>
             </div>
 
-            <div className="flex flex-col gap-3 max-h-72 overflow-y-auto pr-1">
-              {qaHistory.map((turn) => (
-                <div key={turn.id} className="neu-inset rounded-xl p-4 flex flex-col gap-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs sm:text-sm font-bold" style={{ color: 'var(--accent-primary)' }}>
-                      Q: {turn.question}
-                    </p>
-                    <span
-                      className="font-code text-[11px] shrink-0"
-                      style={{ color: 'var(--text-muted)' }}
+            <div className="flex flex-col gap-3 max-h-[420px] overflow-y-auto pr-1">
+              {qaHistory.map((turn) => {
+                const copyPayload =
+                  coachLang === 'en'
+                    ? turn.english
+                    : coachLang === 'hinglish'
+                      ? turn.hinglish
+                      : `English:\n${turn.english}\n\nHinglish:\n${turn.hinglish}`;
+
+                return (
+                  <article key={turn.id} className="neu-inset rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+                    <header className="flex items-start justify-between gap-3 pb-2.5 border-b border-black/10 dark:border-white/10">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-xs sm:text-sm font-bold leading-snug" style={{ color: 'var(--accent-primary)' }}>
+                          {turn.question}
+                        </p>
+                        <span
+                          className="font-code text-[11px] tabular-nums block"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Answered at {turn.createdAt}
+                        </span>
+                      </div>
+                      <CopyAnswerButton text={copyPayload} />
+                    </header>
+
+                    <div
+                      className={
+                        coachLang === 'both'
+                          ? 'grid grid-cols-1 md:grid-cols-2 gap-4 items-start'
+                          : 'flex flex-col gap-3'
+                      }
                     >
-                      {turn.createdAt}
-                    </span>
-                  </div>
+                      {(coachLang === 'both' || coachLang === 'en') && turn.english && (
+                        <div className="space-y-2 min-w-0">
+                          <span
+                            className="text-xs font-semibold block"
+                            style={{ color: 'var(--cyber-cyan)' }}
+                          >
+                            English
+                          </span>
+                          <FormattedCoachText text={turn.english} accentColor="var(--cyber-cyan)" />
+                        </div>
+                      )}
 
-                  {(coachLang === 'both' || coachLang === 'en') && turn.english && (
-                    <div className="space-y-1">
-                      <span
-                        className="text-[11px] font-bold uppercase tracking-wide"
-                        style={{ color: 'var(--cyber-cyan)' }}
-                      >
-                        English
-                      </span>
-                      <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-line">
-                        {turn.english}
-                      </p>
+                      {(coachLang === 'both' || coachLang === 'hinglish') && turn.hinglish && (
+                        <div
+                          className={`space-y-2 min-w-0 ${
+                            coachLang === 'both'
+                              ? 'pt-3 border-t border-black/10 dark:border-white/10 md:pt-0 md:border-t-0 md:pl-4 md:border-l'
+                              : ''
+                          }`}
+                        >
+                          <span
+                            className="text-xs font-semibold block"
+                            style={{ color: 'var(--neon-green)' }}
+                          >
+                            Hinglish
+                          </span>
+                          <FormattedCoachText text={turn.hinglish} accentColor="var(--neon-green)" />
+                        </div>
+                      )}
                     </div>
-                  )}
-
-                  {(coachLang === 'both' || coachLang === 'hinglish') && turn.hinglish && (
-                    <div className="space-y-1 pt-1 border-t border-black/10 dark:border-white/10">
-                      <span
-                        className="text-[11px] font-bold uppercase tracking-wide"
-                        style={{ color: 'var(--neon-green)' }}
-                      >
-                        Hinglish
-                      </span>
-                      <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-line">
-                        {turn.hinglish}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </div>
         )}

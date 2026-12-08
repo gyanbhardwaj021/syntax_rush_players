@@ -2,6 +2,7 @@ import { BookOpen, Bot, ExternalLink, Sparkles } from 'lucide-react';
 import { LANGUAGE_META_MAP } from '../data/languageMeta';
 import { TOPIC_KNOWLEDGE } from '../data/topicKnowledge';
 import { useGame } from '../context/GameContext';
+import { FormattedCoachText } from './FormattedCoachText';
 
 export function ArenaCoachDock() {
   const { typingState, aiCoach, setActiveModal } = useGame();
@@ -193,12 +194,41 @@ export function ArenaCoachDock() {
                 </button>
               </div>
 
-              {insight.aiSummary ? (
-                <div
-                  className="text-xs sm:text-sm leading-relaxed whitespace-pre-line"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  {insight.aiSummary}
+              {insight.aiEnhanced && (insight.aiEnglish || insight.aiHinglish || insight.aiSummary) ? (
+                <div className="flex flex-col gap-3">
+                  {(coachLang === 'both' || coachLang === 'en') && (insight.aiEnglish || insight.aiSummary) && (
+                    <div className="space-y-1.5">
+                      <span
+                        className="text-xs font-semibold block"
+                        style={{ color: 'var(--cyber-cyan)' }}
+                      >
+                        English Plan
+                      </span>
+                      <FormattedCoachText
+                        text={insight.aiEnglish || insight.aiSummary || ''}
+                        accentColor="var(--cyber-cyan)"
+                      />
+                    </div>
+                  )}
+
+                  {(coachLang === 'both' || coachLang === 'hinglish') && (insight.aiHinglish || insight.aiSummary) && (
+                    <div
+                      className={`space-y-1.5 ${
+                        coachLang === 'both' ? 'pt-2.5 border-t border-black/10 dark:border-white/10' : ''
+                      }`}
+                    >
+                      <span
+                        className="text-xs font-semibold block"
+                        style={{ color: 'var(--neon-green)' }}
+                      >
+                        Hinglish Plan
+                      </span>
+                      <FormattedCoachText
+                        text={insight.aiHinglish || insight.aiSummary || ''}
+                        accentColor="var(--neon-green)"
+                      />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <ul className="space-y-1.5 text-xs sm:text-sm leading-relaxed">

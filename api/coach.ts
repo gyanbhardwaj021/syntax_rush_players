@@ -243,12 +243,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
 
     const systemPrompt =
-      'You are the SYNTAX RUSH AI Coding & Typing Coach for beginner programmers. Always return valid JSON with two string fields: "english" and "hinglish". Never invent stats not present in telemetry.';
+      'You are the SYNTAX RUSH AI Coding & Typing Coach for beginner programmers. Always return valid JSON with two string fields: "english" and "hinglish". Use clean markdown structure inside each value: short bullet points (- ), numbered steps (1. ), **bold** key terms, and `inline code` or short fenced code blocks where helpful. Never invent stats not present in telemetry.';
 
     const userPrompt =
       mode === 'qa'
-        ? `Student telemetry: ${telemetryContext}\n\nStudent question: ${question}\n\nAnswer the student's question thoroughly and practically for someone learning ${activeLang} and syntax typing speed. Provide the complete answer in BOTH clear English and natural Hinglish (Hindi in Roman script mixed with English coding terms). Respond strictly as a JSON object with string keys "english" and "hinglish".`
-        : `Student telemetry: ${telemetryContext}\n\nGive a concise 3-bullet coaching plan covering: (1) their top mistyped keys, (2) speed vs accuracy balance based on their WPM delta, and (3) one micro-drill for the next round. Keep each language version under 95 words. Respond strictly as a JSON object with string keys "english" and "hinglish".`;
+        ? `Student telemetry: ${telemetryContext}\n\nStudent question: ${question}\n\nAnswer the student's question clearly and practically for someone learning ${activeLang} and syntax typing speed. Structure each answer cleanly with short points and code examples where helpful. Provide the complete answer in BOTH clear English and natural Hinglish (Hindi in Roman script mixed with English coding terms). Keep each language concise (under 150 words). Respond strictly as a JSON object with string keys "english" and "hinglish".`
+        : `Student telemetry: ${telemetryContext}\n\nGive a crisp 3-bullet coaching plan using "- " bullets covering: (1) **Weak Keys**, (2) **Speed vs Accuracy**, and (3) **Next Micro-Drill**. Keep each language version under 95 words. Respond strictly as a JSON object with string keys "english" and "hinglish".`;
 
     const initialModel = process.env.GROQ_MODEL?.trim() || PREFERRED_GROQ_MODELS[0];
     let activeModel = initialModel;
