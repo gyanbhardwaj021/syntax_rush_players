@@ -80,7 +80,13 @@ export function useSupabaseSync() {
     let cancelled = false;
 
     void fetch('/api/config')
-      .then((res) => (res.ok ? res.json() : null))
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) return null;
+        const text = await res.text();
+        return JSON.parse(text) as { supabaseUrl?: string; supabaseAnonKey?: string };
+      })
       .then((data: { supabaseUrl?: string; supabaseAnonKey?: string } | null) => {
         if (cancelled || !data) return;
         const url = (data.supabaseUrl || '').trim().replace(/\/+$/, '');

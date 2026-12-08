@@ -150,7 +150,7 @@ export function useAiCoach(runHistory: RunHistoryItem[], activeLang: LanguageId)
     [runHistory, coachLang],
   );
 
-  const requestGeminiCoach = useCallback(
+  const requestGroqCoach = useCallback(
     async (customQuestion?: string) => {
       if (customQuestion) {
         setQaLoading(true);
@@ -177,12 +177,24 @@ export function useAiCoach(runHistory: RunHistoryItem[], activeLang: LanguageId)
           }),
         });
 
-        const payload = (await res.json()) as {
+        const rawText = await res.text();
+        let payload: {
           english?: string;
           hinglish?: string;
           advice?: string;
           error?: string;
-        };
+        } = {};
+        if (rawText) {
+          try {
+            payload = JSON.parse(rawText) as typeof payload;
+          } catch {
+            throw new Error(
+              rawText.trim().startsWith('<')
+                ? `AI Coach endpoint returned HTML instead of JSON (HTTP ${res.status}). Check that /api/coach is running.`
+                : `Invalid AI Coach response (HTTP ${res.status}).`,
+            );
+          }
+        }
 
         if (!res.ok || (!payload.english && !payload.hinglish && !payload.advice)) {
           throw new Error(payload.error || 'AI Coach service unavailable');
@@ -276,7 +288,7 @@ export function useAiCoach(runHistory: RunHistoryItem[], activeLang: LanguageId)
       : null,
     qaLoading,
     qaError,
-    requestGeminiCoach,
+    requestGroqCoach,
     clearQa: () => {
       setQaHistory([]);
       setQaError(null);

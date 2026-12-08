@@ -138,7 +138,7 @@ export function AiCoachModal() {
     qaHistory,
     qaLoading,
     qaError,
-    requestGeminiCoach,
+    requestGroqCoach,
     clearQa,
   } = aiCoach;
 
@@ -149,7 +149,7 @@ export function AiCoachModal() {
     const trimmed = question.trim();
     if (!trimmed || qaLoading) return;
     setQuestion('');
-    await requestGeminiCoach(trimmed);
+    await requestGroqCoach(trimmed);
   };
 
   return (
@@ -170,7 +170,7 @@ export function AiCoachModal() {
                 AI Syntax & Speed Mentor
               </h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Gemini Coach · Active Language: {typingState.lang.toUpperCase()}
+                Groq Coach (Llama 3.3 70B) · Active Language: {typingState.lang.toUpperCase()}
               </p>
             </div>
           </div>
@@ -225,12 +225,12 @@ export function AiCoachModal() {
               <button
                 type="button"
                 disabled={aiLoading}
-                onClick={() => void requestGeminiCoach()}
+                onClick={() => void requestGroqCoach()}
                 className="neu-keycap rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 style={{ color: 'var(--accent-primary)' }}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{aiLoading ? 'Analyzing...' : 'Refresh Gemini Plan'}</span>
+                <span>{aiLoading ? 'Analyzing...' : 'Refresh Groq Plan'}</span>
               </button>
             )}
           </div>
@@ -297,7 +297,7 @@ export function AiCoachModal() {
                 key={preset.label}
                 type="button"
                 disabled={qaLoading}
-                onClick={() => void requestGeminiCoach(preset.prompt)}
+                onClick={() => void requestGroqCoach(preset.prompt)}
                 className="neu-keycap rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold cursor-pointer min-h-[42px] disabled:opacity-50"
               >
                 {preset.label}
@@ -313,7 +313,7 @@ export function AiCoachModal() {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Apna koi bhi question pucho (English or Hinglish)..."
-            aria-label="Ask custom question to Gemini AI Coach"
+            aria-label="Ask custom question to Groq AI Coach"
             className="neu-input flex-1 rounded-xl px-4 py-2.5 text-xs sm:text-sm min-h-[44px]"
           />
           <button
@@ -323,7 +323,7 @@ export function AiCoachModal() {
             style={{ color: 'var(--accent-primary)' }}
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{qaLoading ? 'Thinking...' : 'Ask Gemini'}</span>
+            <span>{qaLoading ? 'Thinking...' : 'Ask Groq'}</span>
           </button>
         </form>
 

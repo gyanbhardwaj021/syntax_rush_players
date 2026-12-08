@@ -14,7 +14,7 @@ export function ArenaCoachDock() {
     setCoachLang,
     insight,
     aiLoading,
-    requestGeminiCoach,
+    requestGroqCoach,
   } = aiCoach;
 
   const calibrationPct = Math.min(
@@ -184,12 +184,12 @@ export function ArenaCoachDock() {
                 <button
                   type="button"
                   disabled={aiLoading}
-                  onClick={() => void requestGeminiCoach()}
+                  onClick={() => void requestGroqCoach()}
                   className="neu-keycap rounded-lg px-2.5 py-1 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   style={{ color: 'var(--accent-primary)' }}
                 >
                   <Sparkles className="w-3 h-3" />
-                  <span>{aiLoading ? 'Analyzing...' : 'Gemini Tip'}</span>
+                  <span>{aiLoading ? 'Analyzing...' : 'Groq Tip'}</span>
                 </button>
               </div>
 

@@ -139,6 +139,8 @@ interface GameContextValue {
   leaderboard: PlayerLeaderboardEntry[];
   leaderboardLoading: boolean;
   refreshLeaderboard: () => Promise<void>;
+  compilerImport: { lang: LanguageId; code: string; seq: number } | null;
+  loadInCompiler: (lang: LanguageId, code: string) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -152,6 +154,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [activeModal, setActiveModal] = useState<ModalId>(null);
   const [leaderboard, setLeaderboard] = useState<PlayerLeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [compilerImport, setCompilerImport] = useState<{
+    lang: LanguageId;
+    code: string;
+    seq: number;
+  } | null>(null);
 
   const supabase = useSupabaseSync();
   const synth = useArcadeSynth(progress.soundEnabled);
@@ -475,6 +482,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }
   }, [activeModal, refreshLeaderboard]);
 
+  const loadInCompiler = useCallback((lang: LanguageId, code: string) => {
+    setCompilerImport((prev) => ({
+      lang,
+      code,
+      seq: (prev?.seq || 0) + 1,
+    }));
+    if (typeof document !== 'undefined') {
+      document.getElementById('compiler-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
   const value: GameContextValue = {
     progress,
     isGuestSession,
@@ -503,6 +521,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     leaderboard,
     leaderboardLoading,
     refreshLeaderboard,
+    compilerImport,
+    loadInCompiler,
   };
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;

@@ -1,11 +1,11 @@
 import {
   Bot,
-  Cloud,
   Code2,
   Map as MapIcon,
   Moon,
   ShieldCheck,
   Sun,
+  Terminal,
   Trophy,
   Volume2,
   VolumeX,
@@ -96,6 +96,20 @@ export function TopHeader() {
         >
           <Trophy className="w-4 h-4 shrink-0" style={{ color: 'var(--amber-warn)' }} />
           <span>Rank</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            document
+              .getElementById('compiler-section')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+          className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+          title="Jump to Compiler Lab"
+        >
+          <Terminal className="w-4 h-4 shrink-0" style={{ color: 'var(--neon-green)' }} />
+          <span>Compiler</span>
         </button>
 
         <button
