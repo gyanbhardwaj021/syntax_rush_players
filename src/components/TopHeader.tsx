@@ -100,20 +100,6 @@ export function TopHeader() {
 
         <button
           type="button"
-          onClick={() =>
-            document
-              .getElementById('compiler-section')
-              ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-          className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-          title="Jump to Compiler Lab"
-        >
-          <Terminal className="w-4 h-4 shrink-0" style={{ color: 'var(--neon-green)' }} />
-          <span>Compiler</span>
-        </button>
-
-        <button
-          type="button"
           onClick={toggleSound}
           aria-pressed={!progress.soundEnabled}
           aria-label={progress.soundEnabled ? 'Mute arcade sound' : 'Enable arcade sound'}
