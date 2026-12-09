@@ -1,9 +1,23 @@
 import { useGame } from '../context/GameContext';
-import { getStreakMultiplier } from '../utils/formulas';
+import {
+  calculateRankRp,
+  countClearedLevels,
+  getRankTier,
+  getRankTierColor,
+  getStreakMultiplier,
+} from '../utils/formulas';
 
 export function HudGrid() {
   const { progress, typingState, sessionPoints, liveWpm, liveAccuracy } = useGame();
   const multiplier = getStreakMultiplier(typingState.streak);
+  const clearedCount = countClearedLevels(progress);
+  const currentRp = calculateRankRp(
+    progress.totalScore + sessionPoints,
+    progress.bestWpm,
+    progress.bestAccuracy,
+    clearedCount,
+  );
+  const currentTier = getRankTier(progress.bestAccuracy, progress.bestWpm);
 
   const cards = [
     {
@@ -41,30 +55,56 @@ export function HudGrid() {
   return (
     <section
       aria-label="Live telemetry"
-      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3 sm:gap-4 h-full"
     >
-      {cards.map((card) => (
-        <div
-          key={card.label}
-          className="neu-raised rounded-2xl px-4 py-3 flex flex-col justify-between gap-1"
-        >
-          <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-            {card.label}
-          </span>
+      {cards.map((card) => {
+        const isWideScore = card.label === 'Score';
+        return (
           <div
-            className="font-code text-xl sm:text-2xl font-bold tabular-nums leading-tight"
-            style={{ color: card.color }}
+            key={card.label}
+            className={`neu-raised rounded-2xl px-4 py-3.5 flex flex-col justify-between gap-1.5 ${
+              isWideScore ? 'col-span-2 sm:col-span-2 lg:col-span-2' : ''
+            }`}
           >
-            {card.value}
+            <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              {card.label}
+            </span>
+
+            {isWideScore ? (
+              <div className="flex items-end justify-between gap-3">
+                <div
+                  className="font-code text-2xl sm:text-3xl font-bold tabular-nums leading-tight"
+                  style={{ color: card.color }}
+                >
+                  {card.value}
+                </div>
+                <div className="text-right font-code tabular-nums shrink-0">
+                  <div className="text-xs font-bold" style={{ color: getRankTierColor(currentTier) }}>
+                    Tier {currentTier}
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {currentRp.toLocaleString()} RP
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="font-code text-xl sm:text-2xl font-bold tabular-nums leading-tight"
+                style={{ color: card.color }}
+              >
+                {card.value}
+              </div>
+            )}
+
+            <span
+              className="font-code text-[13px] font-bold tabular-nums whitespace-nowrap"
+              style={{ color: card.label === 'Accuracy' ? '#648b7a' : 'var(--text-muted)' }}
+            >
+              {card.sub}
+            </span>
           </div>
-          <span
-            className="font-code text-xs tabular-nums whitespace-nowrap"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {card.sub}
-          </span>
-        </div>
-      ))}
+        );
+      })}
     </section>
   );
 }

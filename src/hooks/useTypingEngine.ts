@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CAMPAIGNS } from '../data/campaigns';
+import { CAMPAIGNS, personalizeSnippet } from '../data/campaigns';
 import type { LanguageId, RunHistoryItem, TypingState } from '../types/game';
 import {
   calculateAccuracy,
@@ -13,6 +13,7 @@ import {
 interface UseTypingEngineParams {
   initialLang?: LanguageId;
   initialLevelIndex?: number;
+  playerCallsign?: string;
   playKeyHit: (streak: number) => void;
   playTypoBuzz: () => void;
   playVictoryArpeggio: () => void;
@@ -29,15 +30,24 @@ interface UseTypingEngineParams {
   }) => void;
 }
 
-function createInitialTypingState(lang: LanguageId, levelIndex: number): TypingState {
+function createInitialTypingState(
+  lang: LanguageId,
+  levelIndex: number,
+  playerCallsign?: string,
+): TypingState {
   const safeIndex = Math.max(0, Math.min(29, levelIndex));
   const level = CAMPAIGNS[lang][safeIndex];
+  const targetCode = personalizeSnippet(level.code, playerCallsign);
+  let initialCharIndex = 0;
+  while (initialCharIndex < targetCode.length && targetCode[initialCharIndex] === '\n') {
+    initialCharIndex += 1;
+  }
   return {
     lang,
     levelIndex: safeIndex,
-    targetCode: level.code,
+    targetCode,
     snippetTitle: level.title,
-    charIndex: 0,
+    charIndex: initialCharIndex,
     totalKeystrokes: 0,
     correctKeystrokes: 0,
     errors: 0,
@@ -57,14 +67,18 @@ function createInitialTypingState(lang: LanguageId, levelIndex: number): TypingS
 export function useTypingEngine({
   initialLang = 'python',
   initialLevelIndex = 0,
+  playerCallsign,
   playKeyHit,
   playTypoBuzz,
   playVictoryArpeggio,
   playTimeoutAlarm,
   onCompleteRound,
 }: UseTypingEngineParams) {
+  const playerCallsignRef = useRef<string | undefined>(playerCallsign);
+  playerCallsignRef.current = playerCallsign;
+
   const [typingState, setTypingState] = useState<TypingState>(() =>
-    createInitialTypingState(initialLang, initialLevelIndex),
+    createInitialTypingState(initialLang, initialLevelIndex, playerCallsign),
   );
   const [sessionPoints, setSessionPoints] = useState(0);
   const [lastCompletion, setLastCompletion] = useState<{
@@ -97,10 +111,11 @@ export function useTypingEngine({
   }, []);
 
   const loadLevel = useCallback(
-    (lang: LanguageId, levelIndex: number) => {
+    (lang: LanguageId, levelIndex: number, callsignOverride?: string) => {
       clearPendingTimers();
       timeoutPlayedRef.current = false;
-      const next = createInitialTypingState(lang, levelIndex);
+      const activeCallsign = callsignOverride ?? playerCallsignRef.current;
+      const next = createInitialTypingState(lang, levelIndex, activeCallsign);
       stateRef.current = next;
       sessionPointsRef.current = 0;
       setTypingState(next);
@@ -157,6 +172,7 @@ export function useTypingEngine({
     (chars: string) => {
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
+        if (ch === '\n') continue;
         const cur = stateRef.current;
         if (cur.timedOut || cur.completed) return;
 
@@ -185,7 +201,13 @@ export function useTypingEngine({
         if (expected === undefined) return;
 
         if (ch === expected) {
-          const nextCharIndex = cur.charIndex + 1;
+          let nextCharIndex = cur.charIndex + 1;
+          while (
+            nextCharIndex < cur.targetCode.length &&
+            cur.targetCode[nextCharIndex] === '\n'
+          ) {
+            nextCharIndex += 1;
+          }
           const nextTotal = cur.totalKeystrokes + 1;
           const nextCorrect = cur.correctKeystrokes + 1;
           const nextStreak = cur.streak + 1;
@@ -335,10 +357,6 @@ export function useTypingEngine({
         preventDefault?.();
         if (cur.timedOut) {
           retryLevel();
-          return;
-        }
-        if (!cur.completed) {
-          feedChars('\n');
         }
         return;
       }

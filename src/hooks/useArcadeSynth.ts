@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 
 export function useArcadeSynth(enabled: boolean) {
   const ctxRef = useRef<AudioContext | null>(null);
@@ -121,10 +121,13 @@ export function useArcadeSynth(enabled: boolean) {
     });
   }, [getContext]);
 
-  return {
-    playKeyHit,
-    playTypoBuzz,
-    playVictoryArpeggio,
-    playTimeoutAlarm,
-  };
+  return useMemo(
+    () => ({
+      playKeyHit,
+      playTypoBuzz,
+      playVictoryArpeggio,
+      playTimeoutAlarm,
+    }),
+    [playKeyHit, playTypoBuzz, playVictoryArpeggio, playTimeoutAlarm],
+  );
 }

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   LanguageId,
   PlayerLeaderboardEntry,
@@ -14,8 +14,9 @@ import { useTypingEngine } from '../hooks/useTypingEngine';
 
 const ACCOUNTS_STORAGE_KEY = 'syntax_rush_accounts_v1';
 const ACTIVE_SESSION_KEY = 'syntax_rush_active_user_v1';
+const LEADERBOARD_CACHE_TTL_MS = 7 * 60 * 1000; // 7 minutes
 
-export type ModalId = null | 'gate' | 'map' | 'rivals' | 'supabase' | 'coach';
+export type ModalId = null | 'gate' | 'map' | 'rivals' | 'supabase' | 'coach' | 'notes';
 
 function createBlankProgress(callsign: string, passwordHash = ''): PlayerProgress {
   return {
@@ -91,6 +92,7 @@ function saveAccountsRegistry(registry: Record<string, PlayerProgress>) {
 function loadInitialSession(): {
   progress: PlayerProgress;
   isGuestSession: boolean;
+  requiresAuth: boolean;
   accounts: Record<string, PlayerProgress>;
 } {
   const accounts = loadAccountsRegistry();
@@ -100,6 +102,7 @@ function loadInitialSession(): {
       return {
         progress: accounts[activeKey],
         isGuestSession: false,
+        requiresAuth: false,
         accounts,
       };
     }
@@ -107,6 +110,7 @@ function loadInitialSession(): {
   return {
     progress: createBlankProgress('Guest Rookie', ''),
     isGuestSession: true,
+    requiresAuth: true,
     accounts,
   };
 }
@@ -117,6 +121,9 @@ interface GameContextValue {
   isLocked: boolean;
   activeModal: ModalId;
   setActiveModal: (modal: ModalId) => void;
+  notesLang: LanguageId;
+  setNotesLang: (lang: LanguageId) => void;
+  openNotes: (lang?: LanguageId) => void;
   typingState: ReturnType<typeof useTypingEngine>['typingState'];
   sessionPoints: number;
   liveWpm: number;
@@ -138,7 +145,7 @@ interface GameContextValue {
   aiCoach: ReturnType<typeof useAiCoach>;
   leaderboard: PlayerLeaderboardEntry[];
   leaderboardLoading: boolean;
-  refreshLeaderboard: () => Promise<void>;
+  refreshLeaderboard: (force?: boolean) => Promise<void>;
   compilerImport: { lang: LanguageId; code: string; seq: number } | null;
   loadInCompiler: (lang: LanguageId, code: string) => void;
 }
@@ -150,10 +157,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [accounts, setAccounts] = useState<Record<string, PlayerProgress>>(initial.accounts);
   const [progress, setProgress] = useState<PlayerProgress>(initial.progress);
   const [isGuestSession, setIsGuestSession] = useState<boolean>(initial.isGuestSession);
-  const [isLocked, setIsLocked] = useState<boolean>(false);
-  const [activeModal, setActiveModal] = useState<ModalId>(null);
+  const [isLocked, setIsLocked] = useState<boolean>(initial.requiresAuth);
+  const [activeModal, setActiveModal] = useState<ModalId>(initial.requiresAuth ? 'gate' : null);
+  const [notesLang, setNotesLang] = useState<LanguageId>('python');
   const [leaderboard, setLeaderboard] = useState<PlayerLeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [authRefreshSeq, setAuthRefreshSeq] = useState(0);
   const [compilerImport, setCompilerImport] = useState<{
     lang: LanguageId;
     code: string;
@@ -161,7 +170,34 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   } | null>(null);
 
   const supabase = useSupabaseSync();
+  const {
+    isConfigured: supabaseConfigured,
+    config: supabaseConfig,
+    upsertProfile: upsertSupabaseProfile,
+    fetchAccountByCallsign: fetchSupabaseAccount,
+    fetchLeaderboard: fetchSupabaseLeaderboard,
+  } = supabase;
+  const supabaseConfigKey = supabaseConfigured
+    ? `${supabaseConfig.url}|${supabaseConfig.anonKey}`
+    : '';
+  const cloudLeaderboardCacheRef = useRef<{
+    entries: PlayerLeaderboardEntry[];
+    fetchedAt: number;
+  } | null>(null);
+  const cloudCacheConfigKeyRef = useRef<string>(supabaseConfigKey);
+  const cloudFetchPromiseRef = useRef<Promise<PlayerLeaderboardEntry[]> | null>(null);
+  const autoRefreshTimerRef = useRef<number | null>(null);
+  const refreshLeaderboardRef = useRef<(force?: boolean) => Promise<void>>(async () => {});
   const synth = useArcadeSynth(progress.soundEnabled);
+
+  useEffect(() => {
+    return () => {
+      if (autoRefreshTimerRef.current !== null) {
+        window.clearTimeout(autoRefreshTimerRef.current);
+        autoRefreshTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Apply Light Ceramic (:root) vs Dark Obsidian (.dark-neu)
   useEffect(() => {
@@ -185,9 +221,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         saveAccountsRegistry(updated);
         return updated;
       });
-      void supabase.upsertProfile(nextProgress);
+      void upsertSupabaseProfile(nextProgress);
     },
-    [supabase],
+    [upsertSupabaseProfile],
   );
 
   const handleCompleteRound = useCallback(
@@ -245,18 +281,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
               saveAccountsRegistry(nextAccounts);
               return nextAccounts;
             });
-            void supabase.upsertProfile(updated);
+            void upsertSupabaseProfile(updated);
           }
         }
         return updated;
       });
     },
-    [isGuestSession, supabase],
+    [isGuestSession, upsertSupabaseProfile],
   );
 
   const engine = useTypingEngine({
     initialLang: 'python',
     initialLevelIndex: initial.progress.unlocked.python || 0,
+    playerCallsign: progress.callsign,
     playKeyHit: synth.playKeyHit,
     playTypoBuzz: synth.playTypoBuzz,
     playVictoryArpeggio: synth.playVictoryArpeggio,
@@ -296,7 +333,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     fresh.soundEnabled = progress.soundEnabled;
     fresh.crtEnabled = progress.crtEnabled;
     persistProgress(fresh, isGuestSession);
-    engine.loadLevel(engine.typingState.lang, 0);
+    engine.loadLevel(engine.typingState.lang, 0, fresh.callsign);
   }, [engine, isGuestSession, persistProgress, progress.callsign, progress.crtEnabled, progress.passwordHash, progress.soundEnabled]);
 
   const signUpAccount = useCallback(
@@ -314,8 +351,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'That Coder Name already exists locally. Log in instead.' };
       }
 
-      if (supabase.isConfigured) {
-        const cloudRow = await supabase.fetchAccountByCallsign(callsign);
+      if (supabaseConfigured) {
+        const cloudRow = await fetchSupabaseAccount(callsign);
         if (cloudRow) {
           return { ok: false, error: 'That Coder Name is already claimed in Cloud.' };
         }
@@ -331,19 +368,28 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       saveAccountsRegistry(nextAccounts);
       window.localStorage.setItem(ACTIVE_SESSION_KEY, key);
 
+      if (supabaseConfigured) {
+        await upsertSupabaseProfile(fresh);
+      }
+
       setProgress(fresh);
       setIsGuestSession(false);
       setIsLocked(false);
       setActiveModal(null);
-      engine.loadLevel('python', 0);
-
-      if (supabase.isConfigured) {
-        void supabase.upsertProfile(fresh);
-      }
+      engine.loadLevel('python', 0, fresh.callsign);
+      setAuthRefreshSeq((n) => n + 1);
 
       return { ok: true };
     },
-    [accounts, engine, progress.crtEnabled, progress.soundEnabled, supabase],
+    [
+      accounts,
+      engine,
+      fetchSupabaseAccount,
+      progress.crtEnabled,
+      progress.soundEnabled,
+      supabaseConfigured,
+      upsertSupabaseProfile,
+    ],
   );
 
   const loginAccount = useCallback(
@@ -355,8 +401,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       }
 
       let found = accounts[key] || null;
-      if (!found && supabase.isConfigured) {
-        const cloudRow = await supabase.fetchAccountByCallsign(callsign);
+      if (!found && supabaseConfigured) {
+        const cloudRow = await fetchSupabaseAccount(callsign);
         if (cloudRow) {
           const restored: PlayerProgress =
             cloudRow.progress_json && cloudRow.progress_json.callsign
@@ -389,11 +435,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setIsGuestSession(false);
       setIsLocked(false);
       setActiveModal(null);
-      engine.loadLevel(engine.typingState.lang, found.unlocked[engine.typingState.lang] || 0);
+      engine.loadLevel(engine.typingState.lang, found.unlocked[engine.typingState.lang] || 0, found.callsign);
+      setAuthRefreshSeq((n) => n + 1);
 
       return { ok: true };
     },
-    [accounts, engine, supabase],
+    [accounts, engine, fetchSupabaseAccount, supabaseConfigured],
   );
 
   const enterGuestMode = useCallback(() => {
@@ -405,7 +452,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setIsGuestSession(true);
     setIsLocked(false);
     setActiveModal(null);
-    engine.loadLevel('python', 0);
+    engine.loadLevel('python', 0, guestProfile.callsign);
   }, [engine, progress.crtEnabled, progress.soundEnabled]);
 
   const logoutAndLock = useCallback(() => {
@@ -414,73 +461,145 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setActiveModal('gate');
   }, []);
 
-  const refreshLeaderboard = useCallback(async () => {
-    setLeaderboardLoading(true);
-    try {
-      const localEntries: PlayerLeaderboardEntry[] = Object.entries(accounts).map(([key, acc]) => {
-        const cleared = countClearedLevels(acc);
-        const starsTotal = countTotalStars(acc);
-        return {
-          usernameKey: key,
-          callsign: acc.callsign,
-          totalScore: acc.totalScore,
-          bestWpm: acc.bestWpm,
-          bestAccuracy: acc.bestAccuracy,
-          bestStreak: acc.bestStreak,
-          clearedCount: cleared,
-          starsTotal,
-          rankRp: calculateRankRp(acc.totalScore, acc.bestWpm, acc.bestAccuracy, cleared),
-          source: 'local',
-        };
-      });
-
-      const mergedMap = new Map<string, PlayerLeaderboardEntry>();
-      localEntries.forEach((entry) => mergedMap.set(entry.usernameKey, entry));
-
-      if (supabase.isConfigured) {
-        const cloudEntries = await supabase.fetchLeaderboard();
-        cloudEntries.forEach((entry) => {
-          const existing = mergedMap.get(entry.usernameKey);
-          if (!existing || entry.rankRp >= existing.rankRp) {
-            mergedMap.set(entry.usernameKey, entry);
-          }
-        });
-      }
-
-      if (isGuestSession) {
-        const guestCleared = countClearedLevels(progress);
-        const guestStars = countTotalStars(progress);
-        mergedMap.set('__guest__', {
-          usernameKey: '__guest__',
-          callsign: `${progress.callsign} (You)`,
-          totalScore: progress.totalScore,
-          bestWpm: progress.bestWpm,
-          bestAccuracy: progress.bestAccuracy,
-          bestStreak: progress.bestStreak,
-          clearedCount: guestCleared,
-          starsTotal: guestStars,
-          rankRp: calculateRankRp(
-            progress.totalScore,
-            progress.bestWpm,
-            progress.bestAccuracy,
-            guestCleared,
-          ),
-          source: 'local',
-        });
-      }
-
-      const sorted = Array.from(mergedMap.values()).sort((a, b) => b.rankRp - a.rankRp);
-      setLeaderboard(sorted);
-    } finally {
-      setLeaderboardLoading(false);
+  const scheduleNextAutoRefresh = useCallback(() => {
+    if (autoRefreshTimerRef.current !== null) {
+      window.clearTimeout(autoRefreshTimerRef.current);
+      autoRefreshTimerRef.current = null;
     }
-  }, [accounts, isGuestSession, progress, supabase]);
+    if (!supabaseConfigured) return;
+    autoRefreshTimerRef.current = window.setTimeout(() => {
+      autoRefreshTimerRef.current = null;
+      void refreshLeaderboardRef.current(true);
+    }, LEADERBOARD_CACHE_TTL_MS);
+  }, [supabaseConfigured]);
+
+  const refreshLeaderboard = useCallback(
+    async (force = false) => {
+      if (cloudCacheConfigKeyRef.current !== supabaseConfigKey) {
+        cloudCacheConfigKeyRef.current = supabaseConfigKey;
+        cloudLeaderboardCacheRef.current = null;
+        cloudFetchPromiseRef.current = null;
+        if (autoRefreshTimerRef.current !== null) {
+          window.clearTimeout(autoRefreshTimerRef.current);
+          autoRefreshTimerRef.current = null;
+        }
+      }
+
+      const cached = cloudLeaderboardCacheRef.current;
+      const isCacheFresh =
+        cached !== null && Date.now() - cached.fetchedAt < LEADERBOARD_CACHE_TTL_MS;
+      const needsCloudFetch = supabaseConfigured && (force || !isCacheFresh);
+
+      if (needsCloudFetch) {
+        setLeaderboardLoading(true);
+      }
+
+      try {
+        const localEntries: PlayerLeaderboardEntry[] = Object.entries(accounts).map(
+          ([key, acc]) => {
+            const cleared = countClearedLevels(acc);
+            const starsTotal = countTotalStars(acc);
+            return {
+              usernameKey: key,
+              callsign: acc.callsign,
+              totalScore: acc.totalScore,
+              bestWpm: acc.bestWpm,
+              bestAccuracy: acc.bestAccuracy,
+              bestStreak: acc.bestStreak,
+              clearedCount: cleared,
+              starsTotal,
+              rankRp: calculateRankRp(acc.totalScore, acc.bestWpm, acc.bestAccuracy, cleared),
+              source: 'local',
+            };
+          },
+        );
+
+        const mergedMap = new Map<string, PlayerLeaderboardEntry>();
+        localEntries.forEach((entry) => mergedMap.set(entry.usernameKey, entry));
+
+        if (supabaseConfigured) {
+          let cloudEntries: PlayerLeaderboardEntry[];
+          if (needsCloudFetch) {
+            if (!cloudFetchPromiseRef.current || force) {
+              const fetchPromise = fetchSupabaseLeaderboard().finally(() => {
+                if (cloudFetchPromiseRef.current === fetchPromise) {
+                  cloudFetchPromiseRef.current = null;
+                }
+              });
+              cloudFetchPromiseRef.current = fetchPromise;
+            }
+            cloudEntries = await cloudFetchPromiseRef.current;
+            cloudLeaderboardCacheRef.current = {
+              entries: cloudEntries,
+              fetchedAt: Date.now(),
+            };
+            scheduleNextAutoRefresh();
+          } else {
+            cloudEntries = cached!.entries;
+          }
+
+          cloudEntries.forEach((entry) => {
+            const existing = mergedMap.get(entry.usernameKey);
+            if (!existing || entry.rankRp >= existing.rankRp) {
+              mergedMap.set(entry.usernameKey, entry);
+            }
+          });
+        }
+
+        if (isGuestSession) {
+          const guestCleared = countClearedLevels(progress);
+          const guestStars = countTotalStars(progress);
+          mergedMap.set('__guest__', {
+            usernameKey: '__guest__',
+            callsign: `${progress.callsign} (You)`,
+            totalScore: progress.totalScore,
+            bestWpm: progress.bestWpm,
+            bestAccuracy: progress.bestAccuracy,
+            bestStreak: progress.bestStreak,
+            clearedCount: guestCleared,
+            starsTotal: guestStars,
+            rankRp: calculateRankRp(
+              progress.totalScore,
+              progress.bestWpm,
+              progress.bestAccuracy,
+              guestCleared,
+            ),
+            source: 'local',
+          });
+        }
+
+        const sorted = Array.from(mergedMap.values()).sort((a, b) => b.rankRp - a.rankRp);
+        setLeaderboard(sorted);
+      } finally {
+        if (needsCloudFetch) {
+          setLeaderboardLoading(false);
+        }
+      }
+    },
+    [
+      accounts,
+      fetchSupabaseLeaderboard,
+      isGuestSession,
+      progress,
+      scheduleNextAutoRefresh,
+      supabaseConfigKey,
+      supabaseConfigured,
+    ],
+  );
+
+  refreshLeaderboardRef.current = refreshLeaderboard;
 
   useEffect(() => {
     if (activeModal === 'rivals') {
-      void refreshLeaderboard();
+      void refreshLeaderboardRef.current(true);
     }
-  }, [activeModal, refreshLeaderboard]);
+  }, [activeModal, supabaseConfigured]);
+
+  useEffect(() => {
+    if (authRefreshSeq > 0) {
+      void refreshLeaderboardRef.current(true);
+    }
+  }, [authRefreshSeq]);
 
   const loadInCompiler = useCallback((lang: LanguageId, code: string) => {
     setCompilerImport((prev) => ({
@@ -493,12 +612,23 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const openNotes = useCallback(
+    (lang?: LanguageId) => {
+      setNotesLang(lang ?? engine.typingState.lang);
+      setActiveModal('notes');
+    },
+    [engine.typingState.lang],
+  );
+
   const value: GameContextValue = {
     progress,
     isGuestSession,
     isLocked,
     activeModal,
     setActiveModal,
+    notesLang,
+    setNotesLang,
+    openNotes,
     typingState: engine.typingState,
     sessionPoints: engine.sessionPoints,
     liveWpm: engine.liveWpm,

@@ -273,25 +273,42 @@ export function useAiCoach(runHistory: RunHistoryItem[], activeLang: LanguageId)
 
   const latestQa = qaHistory[0] ?? null;
 
-  return {
-    coachLang,
-    setCoachLang,
-    insight,
-    aiLoading,
-    qaHistory,
-    qaReply: latestQa
-      ? coachLang === 'hinglish'
-        ? latestQa.hinglish
-        : coachLang === 'en'
-          ? latestQa.english
-          : `${latestQa.english}\n\nHinglish:\n${latestQa.hinglish}`
-      : null,
-    qaLoading,
-    qaError,
-    requestGroqCoach,
-    clearQa: () => {
-      setQaHistory([]);
-      setQaError(null);
-    },
-  };
+  const clearQa = useCallback(() => {
+    setQaHistory([]);
+    setQaError(null);
+  }, []);
+
+  const qaReply = latestQa
+    ? coachLang === 'hinglish'
+      ? latestQa.hinglish
+      : coachLang === 'en'
+        ? latestQa.english
+        : `${latestQa.english}\n\nHinglish:\n${latestQa.hinglish}`
+    : null;
+
+  return useMemo(
+    () => ({
+      coachLang,
+      setCoachLang,
+      insight,
+      aiLoading,
+      qaHistory,
+      qaReply,
+      qaLoading,
+      qaError,
+      requestGroqCoach,
+      clearQa,
+    }),
+    [
+      coachLang,
+      insight,
+      aiLoading,
+      qaHistory,
+      qaReply,
+      qaLoading,
+      qaError,
+      requestGroqCoach,
+      clearQa,
+    ],
+  );
 }

@@ -31,7 +31,7 @@ export function RankRivalsModal() {
   const myTier = getRankTier(progress.bestAccuracy, progress.bestWpm);
 
   useEffect(() => {
-    if (leaderboard.length > 0 && !selectedRivalKey) {
+    if (leaderboard.length > 0 && selectedRivalKey === null) {
       const firstOther = leaderboard.find(
         (entry) => entry.callsign.toLowerCase() !== progress.callsign.toLowerCase(),
       );
@@ -91,7 +91,7 @@ export function RankRivalsModal() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void refreshLeaderboard()}
+              onClick={() => void refreshLeaderboard(true)}
               disabled={leaderboardLoading}
               className="neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
@@ -279,8 +279,8 @@ export function RankRivalsModal() {
                     key={`${run.at}-${run.title}-${idx}`}
                     className="neu-raised-sm rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs"
                   >
-                    <div className="min-w-0">
-                      <p className="font-semibold truncate">{run.title}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold leading-snug break-words">{run.title}</p>
                       <p className="font-code text-[11px]" style={{ color: 'var(--text-muted)' }}>
                         {run.mode} · {run.at} · Streak {run.streak}
                       </p>

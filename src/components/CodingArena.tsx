@@ -64,7 +64,7 @@ export function CodingArena() {
     <section
       aria-label="Code typing arena"
       onClick={focusInput}
-      className="neu-raised rounded-2xl p-4 sm:p-5 relative cursor-text select-none"
+      className="neu-raised rounded-2xl p-4 sm:p-5 relative cursor-text select-none flex-1 flex flex-col"
     >
       {/* Arena Header */}
       <div className="flex items-center justify-between gap-4 mb-3">
@@ -72,7 +72,7 @@ export function CodingArena() {
           <Keyboard className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
           <span>
             {isFocused
-              ? 'Keyboard locked in · Tab inserts 2 spaces · Enter matches newline'
+              ? 'Keyboard locked in · Auto-advances to next line · Tab inserts 2 spaces'
               : 'Click arena and start typing to trigger countdown'}
           </span>
         </div>
@@ -101,17 +101,17 @@ export function CodingArena() {
       />
 
       {/* Concave Code Well */}
-      <div className="neu-inset rounded-xl p-4 sm:p-6 min-h-[168px] relative overflow-x-auto">
+      <div className="neu-inset rounded-xl p-4 sm:p-6 min-h-[196px] flex-1 relative overflow-x-auto">
         <pre className="font-code text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words m-0">
           {chars.map((ch, idx) => {
+            if (ch === '\n') {
+              return <React.Fragment key={idx}>{'\n'}</React.Fragment>;
+            }
+
             const isTyped = idx < typingState.charIndex;
             const isCurrent = idx === typingState.charIndex && !typingState.completed;
             const isErrorFlash = idx === typingState.errorFlashIndex;
-
-            const isNewline = ch === '\n';
             const isSpace = ch === ' ';
-
-            const displayGlyph = isSpace ? ' ' : isNewline ? '<Enter>' : ch;
 
             let color = 'var(--text-muted)';
             if (isTyped) {
@@ -127,20 +127,16 @@ export function CodingArena() {
                 : '';
 
             return (
-              <React.Fragment key={idx}>
-                <span
-                  className={spanClass}
-                  style={{
-                    color: isErrorFlash ? 'var(--laser-pink)' : color,
-                    opacity: isSpace && !isCurrent && !isTyped ? 0.45 : 1,
-                    fontSize: isNewline ? '0.72em' : undefined,
-                    verticalAlign: isNewline ? 'middle' : undefined,
-                  }}
-                >
-                  {displayGlyph}
-                </span>
-                {isNewline && '\n'}
-              </React.Fragment>
+              <span
+                key={idx}
+                className={spanClass}
+                style={{
+                  color: isErrorFlash ? 'var(--laser-pink)' : color,
+                  opacity: isSpace && !isCurrent && !isTyped ? 0.45 : 1,
+                }}
+              >
+                {ch}
+              </span>
             );
           })}
         </pre>

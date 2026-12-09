@@ -1,25 +1,74 @@
 :root {
-  --bg-base: #e4ebf5;
-  --shadow-light: #ffffff;
-  --shadow-dark: #c2ccdc;
+  --bg-base: #e2e9f4;
+  --bg-mesh-1: rgba(79, 70, 229, 0.12);
+  --bg-mesh-2: rgba(2, 132, 199, 0.11);
+  --bg-mesh-3: rgba(5, 150, 105, 0.08);
+  --shadow-light: rgba(255, 255, 255, 0.92);
+  --shadow-dark: rgba(163, 177, 198, 0.56);
+
+  --glass-surface: rgba(242, 247, 255, 0.62);
+  --glass-surface-sm: rgba(247, 250, 255, 0.72);
+  --glass-inset: rgba(214, 224, 239, 0.54);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-border-subtle: rgba(148, 163, 184, 0.24);
+  --glass-highlight: rgba(255, 255, 255, 0.88);
+  --glass-cursor-sheen: rgba(255, 255, 255, 0.42);
+  --pointer-aura-core: rgba(79, 70, 229, 0.13);
+  --pointer-aura-edge: rgba(2, 132, 199, 0.08);
+
   --accent-primary: #4f46e5;
   --neon-green: #059669;
   --cyber-cyan: #0284c7;
   --laser-pink: #e11d48;
   --amber-warn: #d97706;
   --text-primary: #1e293b;
-  --text-muted: #64748b;
+  --text-muted: #526277;
 
-  --neu-raised: -7px -7px 15px var(--shadow-light), 7px 7px 15px var(--shadow-dark);
-  --neu-raised-sm: -4px -4px 9px var(--shadow-light), 4px 4px 9px var(--shadow-dark);
-  --neu-inset: inset 6px 6px 12px var(--shadow-dark), inset -6px -6px 12px var(--shadow-light);
-  --neu-inset-sm: inset 3px 3px 6px var(--shadow-dark), inset -3px -3px 6px var(--shadow-light);
+  /* Dynamic pointer-reactive light source defaults */
+  --pointer-x: 50vw;
+  --pointer-y: 35vh;
+  --pointer-nx: -0.5;
+  --pointer-ny: -0.5;
+  --pointer-active: 0;
+
+  --neu-hx: calc(var(--pointer-nx) * 7px);
+  --neu-hy: calc(var(--pointer-ny) * 7px);
+  --neu-dx: calc(var(--pointer-nx) * -8px);
+  --neu-dy: calc(var(--pointer-ny) * -8px);
+
+  --neu-raised: var(--neu-hx) var(--neu-hy) 16px var(--shadow-light),
+    var(--neu-dx) var(--neu-dy) 18px var(--shadow-dark),
+    0 10px 24px -10px var(--shadow-dark),
+    inset 1px 1px 0 var(--glass-highlight);
+  --neu-raised-sm: calc(var(--pointer-nx) * 4px) calc(var(--pointer-ny) * 4px) 10px var(--shadow-light),
+    calc(var(--pointer-nx) * -4px) calc(var(--pointer-ny) * -4px) 10px var(--shadow-dark),
+    0 4px 12px -4px var(--shadow-dark),
+    inset 1px 1px 0 var(--glass-highlight);
+  --neu-inset: inset calc(var(--pointer-nx) * -5px) calc(var(--pointer-ny) * -5px) 12px var(--shadow-dark),
+    inset calc(var(--pointer-nx) * 5px) calc(var(--pointer-ny) * 5px) 12px var(--shadow-light),
+    inset 0 2px 8px rgba(0, 0, 0, 0.05);
+  --neu-inset-sm: inset calc(var(--pointer-nx) * -3px) calc(var(--pointer-ny) * -3px) 7px var(--shadow-dark),
+    inset calc(var(--pointer-nx) * 3px) calc(var(--pointer-ny) * 3px) 7px var(--shadow-light);
 }
 
 .dark-neu {
-  --bg-base: #1f242d;
-  --shadow-light: #2a313d;
-  --shadow-dark: #14181e;
+  --bg-base: #151a22;
+  --bg-mesh-1: rgba(129, 140, 248, 0.16);
+  --bg-mesh-2: rgba(56, 189, 248, 0.12);
+  --bg-mesh-3: rgba(52, 211, 153, 0.09);
+  --shadow-light: rgba(58, 70, 92, 0.56);
+  --shadow-dark: rgba(7, 10, 15, 0.82);
+
+  --glass-surface: rgba(28, 35, 46, 0.62);
+  --glass-surface-sm: rgba(36, 44, 58, 0.7);
+  --glass-inset: rgba(16, 21, 29, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-subtle: rgba(255, 255, 255, 0.06);
+  --glass-highlight: rgba(255, 255, 255, 0.15);
+  --glass-cursor-sheen: rgba(148, 163, 255, 0.14);
+  --pointer-aura-core: rgba(129, 140, 248, 0.2);
+  --pointer-aura-edge: rgba(56, 189, 248, 0.12);
+
   --accent-primary: #818cf8;
   --neon-green: #34d399;
   --cyber-cyan: #38bdf8;
@@ -31,11 +80,20 @@
 
 body {
   background-color: var(--bg-base);
+  background-image:
+    radial-gradient(circle at 12% 14%, var(--bg-mesh-1) 0%, transparent 44%),
+    radial-gradient(circle at 86% 18%, var(--bg-mesh-2) 0%, transparent 42%),
+    radial-gradient(circle at 52% 88%, var(--bg-mesh-3) 0%, transparent 48%);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
     color 180ms cubic-bezier(0.16, 1, 0.3, 1);
   -webkit-font-smoothing: antialiased;
+}
+
+.dark-neu body {
+  letter-spacing: 0.01em;
 }
 
 .font-display {
@@ -46,43 +104,108 @@ body {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* Cursor-reactive frosted aura & backdrop orb parallax */
+.pointer-aura {
+  position: fixed;
+  inset: 0;
+  opacity: var(--pointer-active);
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    480px circle at var(--pointer-x) var(--pointer-y),
+    var(--pointer-aura-core) 0%,
+    var(--pointer-aura-edge) 38%,
+    transparent 72%
+  );
+}
+
+.ambient-orb {
+  will-change: transform;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ambient-orb-1 {
+  transform: translate3d(calc(var(--pointer-nx) * 22px), calc(var(--pointer-ny) * 18px), 0);
+}
+
+.ambient-orb-2 {
+  transform: translate3d(calc(var(--pointer-nx) * -26px), calc(var(--pointer-ny) * 20px), 0);
+}
+
+.ambient-orb-3 {
+  transform: translate3d(calc(var(--pointer-nx) * 18px), calc(var(--pointer-ny) * -22px), 0);
+}
+
+/* Glassmorphism + Neumorphism Hybrid Surfaces */
 .neu-raised {
-  background-color: var(--bg-base);
+  background-color: var(--glass-surface);
+  background-image: radial-gradient(
+    360px circle at var(--pointer-x) var(--pointer-y),
+    var(--glass-cursor-sheen),
+    transparent 68%
+  );
+  background-attachment: fixed;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid var(--glass-border);
   box-shadow: var(--neu-raised);
 }
 
 .neu-raised-sm {
-  background-color: var(--bg-base);
+  background: var(--glass-surface-sm);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid var(--glass-border);
   box-shadow: var(--neu-raised-sm);
 }
 
 .neu-inset {
-  background-color: var(--bg-base);
+  background: var(--glass-inset);
+  backdrop-filter: blur(12px) saturate(125%);
+  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  border: 1px solid var(--glass-border-subtle);
   box-shadow: var(--neu-inset);
 }
 
 .neu-inset-sm {
-  background-color: var(--bg-base);
+  background: var(--glass-inset);
+  backdrop-filter: blur(8px) saturate(120%);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+  border: 1px solid var(--glass-border-subtle);
   box-shadow: var(--neu-inset-sm);
 }
 
 .neu-keycap {
-  background-color: var(--bg-base);
+  background-color: var(--glass-surface-sm);
+  background-image: radial-gradient(
+    220px circle at var(--pointer-x) var(--pointer-y),
+    var(--glass-cursor-sheen),
+    transparent 70%
+  );
+  background-attachment: fixed;
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid var(--glass-border);
   box-shadow: var(--neu-raised-sm);
   color: var(--text-primary);
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
     color 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .neu-keycap:hover:not(:disabled) {
   transform: translateY(-1px);
   color: var(--accent-primary);
+  border-color: color-mix(in srgb, var(--accent-primary) 35%, var(--glass-border));
 }
 
 .neu-keycap:active:not(:disabled),
 .neu-keycap.active-lang,
 .neu-keycap[aria-pressed="true"] {
+  background-color: var(--glass-inset);
+  background-image: none;
+  border-color: color-mix(in srgb, var(--accent-primary) 38%, var(--glass-border-subtle));
   box-shadow: var(--neu-inset-sm);
   transform: translateY(0);
 }
@@ -92,16 +215,19 @@ body {
 }
 
 .neu-input {
-  background-color: var(--bg-base);
+  background: var(--glass-inset);
+  backdrop-filter: blur(10px) saturate(125%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  border: 1px solid var(--glass-border-subtle);
   box-shadow: var(--neu-inset);
   color: var(--text-primary);
-  border: none;
   outline: none;
-  transition: box-shadow 150ms ease;
+  transition: box-shadow 150ms ease, border-color 150ms ease;
 }
 
 .neu-input:focus-visible {
-  box-shadow: var(--neu-inset), 0 0 0 2px var(--accent-primary);
+  border-color: var(--accent-primary);
+  box-shadow: var(--neu-inset), 0 0 0 2px color-mix(in srgb, var(--accent-primary) 38%, transparent);
 }
 
 .char-current {
@@ -111,7 +237,9 @@ body {
   min-width: 0.62em;
   padding: 0 2px;
   border-radius: 5px;
-  background-color: var(--bg-base);
+  background: var(--glass-surface-sm);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   box-shadow: var(--neu-raised-sm);
   color: var(--text-primary);
   border-bottom: 2px solid var(--accent-primary);
@@ -119,7 +247,7 @@ body {
 }
 
 .char-error-flash {
-  background-color: color-mix(in srgb, var(--laser-pink) 22%, var(--bg-base));
+  background-color: color-mix(in srgb, var(--laser-pink) 24%, var(--bg-base));
   color: var(--laser-pink);
   border-bottom-color: var(--laser-pink);
   animation: typoShake 180ms ease-in-out;
@@ -151,6 +279,13 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pointer-aura {
+    display: none;
+  }
+  .ambient-orb {
+    transform: none !important;
+    transition: none;
+  }
   .char-current {
     animation: none;
   }

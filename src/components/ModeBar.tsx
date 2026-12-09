@@ -1,16 +1,22 @@
-import { ChevronLeft, ChevronRight, ExternalLink, RotateCcw, Star } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Star } from 'lucide-react';
 import { CAMPAIGNS } from '../data/campaigns';
-import { LANGUAGE_LIST, LANGUAGE_META_MAP } from '../data/languageMeta';
+import { LANGUAGE_LIST } from '../data/languageMeta';
 import { useGame } from '../context/GameContext';
+import type { DifficultyTier, LanguageId } from '../types/game';
+
+const TIER_OPTIONS: Array<{ tier: DifficultyTier; startIndex: number; color: string }> = [
+  { tier: 'Easy', startIndex: 0, color: 'var(--neon-green)' },
+  { tier: 'Moderate', startIndex: 10, color: 'var(--amber-warn)' },
+  { tier: 'Hard', startIndex: 20, color: 'var(--laser-pink)' },
+];
 
 export function ModeBar() {
-  const { progress, typingState, selectLanguage, selectLevel, retryLevel } = useGame();
+  const { progress, typingState, selectLanguage, selectLevel, retryLevel, openNotes } = useGame();
   const { lang, levelIndex } = typingState;
 
   const currentLevel = CAMPAIGNS[lang][levelIndex];
-  const currentMeta = LANGUAGE_META_MAP[lang];
   const levelStars = progress.stars[lang]?.[levelIndex] ?? 0;
-  const maxUnlocked = progress.unlocked[lang] ?? 0;
+  const tierLevels = CAMPAIGNS[lang].filter((lvl) => lvl.tier === currentLevel.tier);
 
   const tierColor =
     currentLevel.tier === 'Hard'
@@ -19,45 +25,101 @@ export function ModeBar() {
         ? 'var(--amber-warn)'
         : 'var(--neon-green)';
 
+  const handleTierChange = (nextTier: DifficultyTier) => {
+    const match = TIER_OPTIONS.find((item) => item.tier === nextTier);
+    if (match) {
+      selectLevel(lang, match.startIndex);
+    }
+  };
+
   return (
     <section
       aria-label="Language and level controls"
       className="neu-raised rounded-2xl px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3"
     >
-      {/* Language Tabs */}
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Programming language">
-        {LANGUAGE_LIST.map((opt) => {
-          const isActive = opt.id === lang;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => selectLanguage(opt.id)}
-              className={`neu-keycap rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] ${
-                isActive ? 'active-lang' : ''
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Language + Difficulty + Topic + Timer/Stars Cluster */}
+      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        {/* Language Dropdown */}
+        <div className="relative flex items-center">
+          <select
+            aria-label="Select programming language"
+            title="Select programming language"
+            value={lang}
+            onChange={(e) => selectLanguage(e.target.value as LanguageId)}
+            className="neu-keycap appearance-none rounded-xl pl-3.5 pr-9 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[40px] min-w-[126px]"
+            style={{ color: 'var(--accent-primary)' }}
+          >
+            {LANGUAGE_LIST.map((opt) => (
+              <option
+                key={opt.id}
+                value={opt.id}
+                style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+              >
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="w-4 h-4 pointer-events-none absolute right-3"
+            style={{ color: 'var(--accent-primary)' }}
+            aria-hidden="true"
+          />
+        </div>
 
-      {/* Level Meta & Navigation */}
-      <div className="flex flex-wrap items-center gap-3 ml-auto">
-        <div className="flex items-center gap-2 text-xs sm:text-sm">
-          <span className="font-semibold whitespace-nowrap">{currentLevel.title}</span>
-          <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>
-            ·
-          </span>
-          <span className="font-semibold whitespace-nowrap" style={{ color: tierColor }}>
-            {currentLevel.tier}
-          </span>
-          <span aria-hidden="true" style={{ color: 'var(--text-muted)' }}>
-            ·
-          </span>
+        {/* Difficulty Dropdown (Easy / Moderate / Hard) */}
+        <div className="relative flex items-center">
+          <select
+            aria-label="Select difficulty tier"
+            title="Select difficulty tier (Easy, Moderate, Hard)"
+            value={currentLevel.tier}
+            onChange={(e) => handleTierChange(e.target.value as DifficultyTier)}
+            className="neu-keycap appearance-none rounded-xl pl-3.5 pr-9 py-2 text-xs sm:text-sm font-semibold cursor-pointer min-h-[40px] min-w-[122px]"
+            style={{ color: tierColor }}
+          >
+            {TIER_OPTIONS.map((opt) => (
+              <option
+                key={opt.tier}
+                value={opt.tier}
+                style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+              >
+                {opt.tier}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="w-4 h-4 pointer-events-none absolute right-3"
+            style={{ color: tierColor }}
+            aria-hidden="true"
+          />
+        </div>
+
+        {/* Topic / Level Dropdown + Timer */}
+        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          <div className="relative flex items-center">
+            <select
+              aria-label="Jump directly to any topic"
+              title="Jump directly to any topic"
+              value={levelIndex}
+              onChange={(e) => selectLevel(lang, Number(e.target.value))}
+              className="neu-keycap appearance-none rounded-xl pl-3.5 pr-9 py-2 text-xs sm:text-sm font-semibold cursor-pointer max-w-[235px] sm:max-w-[260px] min-h-[40px] truncate"
+            >
+              {tierLevels.map((lvl) => (
+                <option
+                  key={lvl.index}
+                  value={lvl.index}
+                  style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+                >
+                  {lvl.title}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="w-4 h-4 pointer-events-none absolute right-3"
+              style={{ color: 'var(--text-muted)' }}
+              aria-hidden="true"
+            />
+          </div>
+
           <span
             className="font-code tabular-nums whitespace-nowrap"
             style={{ color: 'var(--text-muted)' }}
@@ -68,14 +130,14 @@ export function ModeBar() {
 
         {/* Earned Stars */}
         <div
-          className="flex items-center gap-1"
+          className="grid grid-cols-3 items-center justify-items-center gap-2.5 px-2 min-w-[82px] shrink-0"
           aria-label={`Earned ${levelStars} of 3 stars`}
           title={`Best rating: ${levelStars}/3 stars`}
         >
           {[1, 2, 3].map((slot) => (
             <Star
               key={slot}
-              className="w-4 h-4"
+              className="w-4 h-4 shrink-0"
               style={{
                 color: slot <= levelStars ? 'var(--amber-warn)' : 'var(--text-muted)',
                 fill: slot <= levelStars ? 'var(--amber-warn)' : 'transparent',
@@ -84,9 +146,10 @@ export function ModeBar() {
             />
           ))}
         </div>
+      </div>
 
-        {/* Prev / Next / Retry */}
-        <div className="flex items-center gap-2">
+      {/* Prev / Next / Retry / Notes */}
+      <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={levelIndex <= 0}
@@ -103,14 +166,10 @@ export function ModeBar() {
 
           <button
             type="button"
-            disabled={levelIndex >= 29 || levelIndex >= maxUnlocked}
+            disabled={levelIndex >= 29}
             onClick={() => selectLevel(lang, levelIndex + 1)}
-            aria-label="Next unlocked level"
-            title={
-              levelIndex >= maxUnlocked
-                ? 'Clear this level to unlock the next one'
-                : 'Next level'
-            }
+            aria-label="Next level"
+            title="Next level"
             className="neu-keycap rounded-xl p-2 min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ChevronRight className="w-4 h-4" />
@@ -125,19 +184,17 @@ export function ModeBar() {
             <span>Retry</span>
           </button>
 
-          <a
-            href={currentMeta.docsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${currentMeta.docsLabel}`}
-            title={`Open ${currentMeta.docsLabel}`}
-            className="neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px]"
+          <button
+            type="button"
+            onClick={() => openNotes(lang)}
+            aria-label="Open language and topic short notes"
+            title="Open language & topic short notes"
+            className="neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
             style={{ color: 'var(--cyber-cyan)' }}
           >
-            <span>Docs</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Notes</span>
+          </button>
       </div>
     </section>
   );

@@ -1,11 +1,9 @@
 import {
   Bot,
-  Code2,
   Map as MapIcon,
   Moon,
   ShieldCheck,
   Sun,
-  Terminal,
   Trophy,
   Volume2,
   VolumeX,
@@ -30,12 +28,12 @@ export function TopHeader() {
     <header className="neu-raised rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-wrap items-center justify-between gap-4">
       {/* Brand Zone */}
       <div className="flex items-center gap-3 shrink-0">
-        <div
-          className="w-10 h-10 rounded-xl neu-raised-sm flex items-center justify-center shrink-0"
-          style={{ color: 'var(--accent-primary)' }}
-          aria-hidden="true"
-        >
-          <Code2 className="w-5 h-5" />
+        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl neu-raised-sm bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+          <img
+            src="/assets/aistudio/Gemini_Generated_Image_b9d4g3b9d4g3b9d4_4f24ad96.png"
+            alt="SYNTAX RUSH logo"
+            className="w-full h-full object-contain rounded-[10px]"
+          />
         </div>
         <div className="min-w-0">
           <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap">

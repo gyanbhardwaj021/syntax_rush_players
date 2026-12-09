@@ -15,7 +15,8 @@ export function PlayerGateModal() {
     logoutAndLock,
   } = useGame();
 
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const isFirstVisitGate = isLocked && isGuestSession;
+  const [mode, setMode] = useState<'login' | 'signup'>(isFirstVisitGate ? 'signup' : 'login');
   const [callsign, setCallsign] = useState('');
   const [secret, setSecret] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -54,14 +55,33 @@ export function PlayerGateModal() {
       <div className="neu-raised rounded-2xl w-full max-w-md p-6 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            {isLocked ? (
+            {isFirstVisitGate ? (
+              <div className="w-9 h-9 rounded-xl neu-raised-sm bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                <img
+                  src="/assets/aistudio/Gemini_Generated_Image_b9d4g3b9d4g3b9d4_4f24ad96.png"
+                  alt="SYNTAX RUSH logo"
+                  className="w-full h-full object-contain rounded-[8px]"
+                />
+              </div>
+            ) : isLocked ? (
               <Lock className="w-5 h-5" style={{ color: 'var(--laser-pink)' }} />
             ) : (
               <ShieldCheck className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
             )}
-            <h2 id="gate-modal-title" className="font-display text-lg font-bold">
-              {isLocked ? 'Session Locked — Access Gate' : 'Player Access Gate'}
-            </h2>
+            <div>
+              <h2 id="gate-modal-title" className="font-display text-lg font-bold">
+                {isFirstVisitGate
+                  ? 'Welcome to SYNTAX RUSH'
+                  : isLocked
+                    ? 'Session Locked — Access Gate'
+                    : 'Player Access Gate'}
+              </h2>
+              {isFirstVisitGate && (
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Create your coder profile or log in to start practicing
+                </p>
+              )}
+            </div>
           </div>
 
           {!isLocked && (
@@ -144,7 +164,7 @@ export function PlayerGateModal() {
               maxLength={24}
               value={callsign}
               onChange={(e) => setCallsign(e.target.value)}
-              placeholder="e.g. Aarav"
+              placeholder="Enter your Coder Name"
               className="neu-input rounded-xl px-4 py-2.5 text-sm min-h-[42px]"
             />
           </label>

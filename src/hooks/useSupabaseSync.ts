@@ -268,17 +268,32 @@ export function useSupabaseSync() {
     }
   }, [isConfigured]);
 
-  return {
-    config,
-    configSource,
-    isConfigured,
-    syncing,
-    lastSyncAt,
-    syncError,
-    saveConfig,
-    clearConfig,
-    upsertProfile,
-    fetchAccountByCallsign,
-    fetchLeaderboard,
-  };
+  return useMemo(
+    () => ({
+      config,
+      configSource,
+      isConfigured,
+      syncing,
+      lastSyncAt,
+      syncError,
+      saveConfig,
+      clearConfig,
+      upsertProfile,
+      fetchAccountByCallsign,
+      fetchLeaderboard,
+    }),
+    [
+      config,
+      configSource,
+      isConfigured,
+      syncing,
+      lastSyncAt,
+      syncError,
+      saveConfig,
+      clearConfig,
+      upsertProfile,
+      fetchAccountByCallsign,
+      fetchLeaderboard,
+    ],
+  );
 }

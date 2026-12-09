@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BookOpen,
   Code2,
-  ExternalLink,
   Play,
   RotateCcw,
   Terminal,
@@ -27,7 +27,7 @@ const STDIN_SUPPORTED: Record<LanguageId, boolean> = {
 };
 
 export function CompilerSection() {
-  const { typingState, compilerImport } = useGame();
+  const { typingState, compilerImport, openNotes } = useGame();
 
   const [compilerLang, setCompilerLang] = useState<LanguageId>(typingState.lang);
   const [buffers, setBuffers] = useState<Record<LanguageId, string>>(() => ({
@@ -252,16 +252,15 @@ export function CompilerSection() {
               >
                 {lineCount} {lineCount === 1 ? 'line' : 'lines'}
               </span>
-              <a
-                href={activeMeta.docsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-semibold flex items-center gap-1 whitespace-nowrap"
+              <button
+                type="button"
+                onClick={() => openNotes(compilerLang)}
+                className="text-xs font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
                 style={{ color: 'var(--cyber-cyan)' }}
               >
-                <span>{activeMeta.docsLabel}</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+                <BookOpen className="w-3 h-3" />
+                <span>{activeMeta.label} Notes</span>
+              </button>
             </div>
           </div>
 

@@ -7,7 +7,7 @@ export interface CampaignLevel {
   title: string;
   code: string;
   tier: DifficultyTier;
-  timeLimitSec: 30 | 25 | 20;
+  timeLimitSec: 35 | 33 | 30;
 }
 
 export interface TopicKnowledgeEntry {

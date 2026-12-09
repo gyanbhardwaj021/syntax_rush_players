@@ -5,16 +5,33 @@ interface RawLevel {
   code: string;
 }
 
+export const PLAYER_NAME_TOKEN = '{{PLAYER_NAME}}';
+
+export function sanitizePlayerCodeName(callsign?: string): string {
+  const cleaned = (callsign || '')
+    .replace(/[^A-Za-z0-9 _.-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 18);
+  return cleaned || 'Player';
+}
+
+export function personalizeSnippet(code: string, callsign?: string): string {
+  if (!code.includes(PLAYER_NAME_TOKEN)) return code;
+  const safeName = sanitizePlayerCodeName(callsign);
+  return code.replaceAll(PLAYER_NAME_TOKEN, safeName);
+}
+
 const buildLevels = (items: RawLevel[]): CampaignLevel[] =>
   items.map((item, index) => {
     let tier: DifficultyTier = 'Easy';
-    let timeLimitSec: 30 | 25 | 20 = 30;
+    let timeLimitSec: 35 | 33 | 30 = 35;
     if (index >= 10 && index < 20) {
       tier = 'Moderate';
-      timeLimitSec = 25;
+      timeLimitSec = 33;
     } else if (index >= 20) {
       tier = 'Hard';
-      timeLimitSec = 20;
+      timeLimitSec = 30;
     }
     return {
       index,
@@ -26,9 +43,9 @@ const buildLevels = (items: RawLevel[]): CampaignLevel[] =>
   });
 
 const pythonRaw: RawLevel[] = [
-  // Easy (01-10 • 30s)
+  // Easy (01-10 • 35s)
   { title: '01. Hello World Print', code: 'print("Hello World")' },
-  { title: '02. String Variable', code: 'name = "Aarav"\nprint(name)' },
+  { title: '02. String Variable', code: 'name = "{{PLAYER_NAME}}"\nprint(name)' },
   { title: '03. Sum of Two Numbers', code: 'a = 12\nb = 8\nprint(a + b)' },
   { title: '04. Type Casting Int', code: 'age = int("21")\nprint(age + 1)' },
   { title: '05. Float Precision', code: 'price = float("19.5")\nprint(price * 2)' },
@@ -38,7 +55,7 @@ const pythonRaw: RawLevel[] = [
   { title: '09. Create a List', code: 'nums = [10, 20, 30]\nprint(nums[0])' },
   { title: '10. List Length', code: 'tags = ["py", "js", "css"]\nprint(len(tags))' },
 
-  // Moderate (11-20 • 25s)
+  // Moderate (11-20 • 33s)
   { title: '11. If Else Branch', code: 'score = 82\nif score >= 50:\n  print("Pass")\nelse:\n  print("Retry")' },
   { title: '12. Elif Grade Tier', code: 'x = 75\nif x >= 90:\n  print("A")\nelif x >= 70:\n  print("B")' },
   { title: '13. For Range Loop', code: 'for i in range(3):\n  print(i)' },
@@ -47,12 +64,12 @@ const pythonRaw: RawLevel[] = [
   { title: '16. Uppercase Method', code: 'code = "rush"\nprint(code.upper())' },
   { title: '17. List Slicing', code: 'arr = [10, 20, 30, 40]\nprint(arr[1:3])' },
   { title: '18. String Slicing', code: 'word = "python"\nprint(word[:3])' },
-  { title: '19. Dictionary Lookup', code: 'user = {"name": "Dev", "lvl": 5}\nprint(user["name"])' },
+  { title: '19. Dictionary Lookup', code: 'user = {"name": "{{PLAYER_NAME}}", "lvl": 5}\nprint(user["name"])' },
   { title: '20. Dict Update Key', code: 'stats = {"hp": 90}\nstats["mp"] = 40\nprint(stats)' },
 
-  // Hard (21-30 • 20s)
+  // Hard (21-30 • 30s)
   { title: '21. Define Function', code: 'def add(x, y):\n  return x + y\nprint(add(3, 4))' },
-  { title: '22. Default Parameter', code: 'def greet(user="Dev"):\n  return f"Hi {user}"' },
+  { title: '22. Default Parameter', code: 'def greet(user="{{PLAYER_NAME}}"):\n  return f"Hi {user}"' },
   { title: '23. List Comprehension', code: 'sq = [x * x for x in range(4)]\nprint(sq)' },
   { title: '24. Filtered Comprehension', code: 'evens = [n for n in range(6) if n % 2 == 0]' },
   { title: '25. Sum and Max Builtins', code: 'vals = [4, 9, 2]\nprint(sum(vals), max(vals))' },
@@ -64,7 +81,7 @@ const pythonRaw: RawLevel[] = [
 ];
 
 const javascriptRaw: RawLevel[] = [
-  // Easy (01-10 • 30s)
+  // Easy (01-10 • 35s)
   { title: '01. Console Log', code: 'console.log("Hello JS");' },
   { title: '02. Const Declaration', code: 'const lang = "JS";\nconsole.log(lang);' },
   { title: '03. Let Reassignment', code: 'let level = 1;\nlevel = 2;\nconsole.log(level);' },
@@ -76,19 +93,19 @@ const javascriptRaw: RawLevel[] = [
   { title: '09. Array Length Check', code: 'const ids = [101, 102, 103];\nconsole.log(ids.length);' },
   { title: '10. Modulo Remainder', code: 'const odd = 9 % 2 === 1;\nconsole.log(odd);' },
 
-  // Moderate (11-20 • 25s)
+  // Moderate (11-20 • 33s)
   { title: '11. If Else Condition', code: 'const hp = 20;\nif (hp > 0) {\n  console.log("Alive");\n}' },
   { title: '12. For Loop Counter', code: 'for (let i = 0; i < 3; i++) {\n  console.log(i);\n}' },
   { title: '13. Array Push Method', code: 'const list = [1, 2];\nlist.push(3);\nconsole.log(list);' },
-  { title: '14. Template Literal', code: 'const user = "Dev";\nconsole.log(`Hi, ${user}!`);' },
+  { title: '14. Template Literal', code: 'const user = "{{PLAYER_NAME}}";\nconsole.log(`Hi, ${user}!`);' },
   { title: '15. Ternary Operator', code: 'const wpm = 42;\nconst rank = wpm >= 40 ? "S" : "A";' },
-  { title: '16. Object Literal', code: 'const player = { name: "Ria", pts: 50 };\nconsole.log(player.pts);' },
+  { title: '16. Object Literal', code: 'const player = { name: "{{PLAYER_NAME}}", pts: 50 };\nconsole.log(player.pts);' },
   { title: '17. Object Property Update', code: 'const cfg = { sound: true };\ncfg.sound = false;' },
   { title: '18. While Loop Countdown', code: 'let t = 3;\nwhile (t > 0) {\n  console.log(t);\n  t--;\n}' },
   { title: '19. Includes Check', code: 'const roles = ["dev", "mod"];\nconsole.log(roles.includes("dev"));' },
   { title: '20. String Split & Join', code: 'const parts = "a-b-c".split("-");\nconsole.log(parts.join("/"));' },
 
-  // Hard (21-30 • 20s)
+  // Hard (21-30 • 30s)
   { title: '21. Function Return', code: 'function sum(a, b) {\n  return a + b;\n}\nconsole.log(sum(4, 6));' },
   { title: '22. Arrow Function', code: 'const double = (n) => n * 2;\nconsole.log(double(7));' },
   { title: '23. Array Map Transform', code: 'const nums = [1, 2, 3];\nconst sq = nums.map((x) => x * x);' },
@@ -102,7 +119,7 @@ const javascriptRaw: RawLevel[] = [
 ];
 
 const htmlcssRaw: RawLevel[] = [
-  // Easy (01-10 • 30s)
+  // Easy (01-10 • 35s)
   { title: '01. Main Heading Tag', code: '<h1>Syntax Rush</h1>' },
   { title: '02. Paragraph Element', code: '<p>Practice code every day.</p>' },
   { title: '03. Anchor Hyperlink', code: '<a href="/arena">Start Arena</a>' },
@@ -114,7 +131,7 @@ const htmlcssRaw: RawLevel[] = [
   { title: '09. Semantic Section', code: '<section id="hud">\n  <h2>Stats</h2>\n</section>' },
   { title: '10. Label & Input Pair', code: '<label for="pin">PIN</label>\n<input id="pin" type="password" />' },
 
-  // Moderate (11-20 • 25s)
+  // Moderate (11-20 • 33s)
   { title: '11. CSS Text Color', code: '.title {\n  color: #4f46e5;\n  font-weight: 700;\n}' },
   { title: '12. Box Padding & Margin', code: '.card {\n  padding: 16px;\n  margin: 12px;\n}' },
   { title: '13. Rounded Corners', code: '.btn {\n  border-radius: 12px;\n  padding: 8px 16px;\n}' },
@@ -126,7 +143,7 @@ const htmlcssRaw: RawLevel[] = [
   { title: '19. Border & Background', code: '.panel {\n  background: #e4ebf5;\n  border: 1px solid #cbd5e1;\n}' },
   { title: '20. Monospace Code Style', code: 'code {\n  font-family: monospace;\n  font-size: 14px;\n}' },
 
-  // Hard (21-30 • 20s)
+  // Hard (21-30 • 30s)
   { title: '21. Flexbox Centering', code: '.row {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n}' },
   { title: '22. Flex Space Between', code: '.header {\n  display: flex;\n  justify-content: space-between;\n}' },
   { title: '23. CSS Grid Columns', code: '.grid {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n}' },
@@ -140,7 +157,7 @@ const htmlcssRaw: RawLevel[] = [
 ];
 
 const cRaw: RawLevel[] = [
-  // Easy (01-10 • 30s)
+  // Easy (01-10 • 35s)
   { title: '01. Hello World Printf', code: '#include <stdio.h>\nint main() {\n  printf("Hello C\\n");\n  return 0;\n}' },
   { title: '02. Integer Variable', code: 'int age = 21;\nprintf("%d", age);' },
   { title: '03. Float Format Specifier', code: 'float pi = 3.14f;\nprintf("%.2f", pi);' },
@@ -150,9 +167,9 @@ const cRaw: RawLevel[] = [
   { title: '07. Modulo Remainder', code: 'int rem = 19 % 4;\nprintf("%d", rem);' },
   { title: '08. Const Qualifier', code: 'const int MAX = 100;\nprintf("%d", MAX);' },
   { title: '09. Integer Array', code: 'int nums[3] = {10, 20, 30};\nprintf("%d", nums[0]);' },
-  { title: '10. Char Array String', code: 'char name[] = "Ria";\nprintf("%s", name);' },
+  { title: '10. Char Array String', code: 'char name[] = "{{PLAYER_NAME}}";\nprintf("%s", name);' },
 
-  // Moderate (11-20 • 25s)
+  // Moderate (11-20 • 33s)
   { title: '11. If Else Check', code: 'int score = 78;\nif (score >= 50) {\n  printf("Pass");\n} else {\n  printf("Fail");\n}' },
   { title: '12. Switch Case Branch', code: 'switch (day) {\n  case 1: printf("Mon"); break;\n  default: printf("Day");\n}' },
   { title: '13. For Loop Counter', code: 'for (int i = 0; i < 5; i++) {\n  printf("%d ", i);\n}' },
@@ -164,7 +181,7 @@ const cRaw: RawLevel[] = [
   { title: '19. Pointer Address &', code: 'int x = 42;\nint *ptr = &x;\nprintf("%d", *ptr);' },
   { title: '20. Dereference Mutation', code: 'int val = 10;\nint *p = &val;\n*p = 25;' },
 
-  // Hard (21-30 • 20s)
+  // Hard (21-30 • 30s)
   { title: '21. Function Prototype', code: 'int add(int a, int b) {\n  return a + b;\n}' },
   { title: '22. Swap via Pointers', code: 'void swap(int *a, int *b) {\n  int t = *a;\n  *a = *b;\n  *b = t;\n}' },
   { title: '23. Struct Definition', code: 'struct Player {\n  char tag[16];\n  int score;\n};' },
@@ -178,10 +195,10 @@ const cRaw: RawLevel[] = [
 ];
 
 const cppRaw: RawLevel[] = [
-  // Easy (01-10 • 30s)
+  // Easy (01-10 • 35s)
   { title: '01. Cout Hello World', code: '#include <iostream>\nint main() {\n  std::cout << "Hello C++\\n";\n  return 0;\n}' },
   { title: '02. Cin Stream Input', code: 'int age;\nstd::cin >> age;\nstd::cout << age;' },
-  { title: '03. String Variable', code: '#include <string>\nstd::string tag = "Dev";' },
+  { title: '03. String Variable', code: '#include <string>\nstd::string tag = "{{PLAYER_NAME}}";' },
   { title: '04. Double & Bool Types', code: 'double rate = 98.5;\nbool ok = true;' },
   { title: '05. Auto Type Deduction', code: 'auto speed = 42.5;\nstd::cout << speed;' },
   { title: '06. Constexpr Constant', code: 'constexpr int LIMIT = 30;\nstd::cout << LIMIT;' },
@@ -190,7 +207,7 @@ const cppRaw: RawLevel[] = [
   { title: '09. String Concatenation', code: 'std::string full = "Syntax" + std::string("Rush");' },
   { title: '10. Ternary Conditional', code: 'int wpm = 45;\nauto tier = wpm >= 40 ? "S" : "A";' },
 
-  // Moderate (11-20 • 25s)
+  // Moderate (11-20 • 33s)
   { title: '11. If Else Stream', code: 'if (hp > 0) {\n  std::cout << "Alive";\n} else {\n  std::cout << "Down";\n}' },
   { title: '12. Std Vector Push Back', code: '#include <vector>\nstd::vector<int> v = {1, 2};\nv.push_back(3);' },
   { title: '13. Range-Based For Loop', code: 'for (int x : nums) {\n  std::cout << x << " ";\n}' },
@@ -202,7 +219,7 @@ const cppRaw: RawLevel[] = [
   { title: '19. Getline Full Line', code: 'std::string line;\nstd::getline(std::cin, line);' },
   { title: '20. While Loop Pop', code: 'while (!v.empty()) {\n  v.pop_back();\n}' },
 
-  // Hard (21-30 • 20s)
+  // Hard (21-30 • 30s)
   { title: '21. Class & Public Method', code: 'class Hero {\npublic:\n  int hp = 100;\n  void hit(int d) { hp -= d; }\n};' },
   { title: '22. Constructor Init List', code: 'struct Node {\n  int val;\n  Node(int v) : val(v) {}\n};' },
   { title: '23. Std Map Key Lookup', code: 'std::map<std::string, int> mp;\nmp["py"] = 30;' },
@@ -216,7 +233,7 @@ const cppRaw: RawLevel[] = [
 ];
 
 const javaRaw: RawLevel[] = [
-  // Easy (01-10 • 30s)
+  // Easy (01-10 • 35s)
   { title: '01. Hello World Println', code: 'public class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello Java");\n  }\n}' },
   { title: '02. Int & Double Vars', code: 'int age = 21;\ndouble score = 95.5;\nSystem.out.println(age);' },
   { title: '03. String & Boolean', code: 'String tag = "Rookie";\nboolean ready = true;' },
@@ -226,9 +243,9 @@ const javaRaw: RawLevel[] = [
   { title: '07. Postfix Increment', code: 'int streak = 0;\nstreak++;\nSystem.out.println(streak);' },
   { title: '08. Primitive Array', code: 'int[] nums = {10, 20, 30};\nSystem.out.println(nums[0]);' },
   { title: '09. Array Length Property', code: 'String[] langs = {"Py", "JS", "Java"};\nSystem.out.println(langs.length);' },
-  { title: '10. String Concatenation', code: 'String name = "Aarav";\nSystem.out.println("Hi, " + name);' },
+  { title: '10. String Concatenation', code: 'String name = "{{PLAYER_NAME}}";\nSystem.out.println("Hi, " + name);' },
 
-  // Moderate (11-20 • 25s)
+  // Moderate (11-20 • 33s)
   { title: '11. If Else Branch', code: 'int pts = 84;\nif (pts >= 50) {\n  System.out.println("Pass");\n} else {\n  System.out.println("Retry");\n}' },
   { title: '12. Switch Expression', code: 'String tier = switch (rank) {\n  case 1 -> "S";\n  default -> "A";\n};' },
   { title: '13. Standard For Loop', code: 'for (int i = 0; i < 3; i++) {\n  System.out.println(i);\n}' },
@@ -240,7 +257,7 @@ const javaRaw: RawLevel[] = [
   { title: '19. Scanner Input Read', code: 'Scanner sc = new Scanner(System.in);\nint n = sc.nextInt();' },
   { title: '20. StringBuilder Append', code: 'StringBuilder sb = new StringBuilder("Syntax");\nsb.append("Rush");' },
 
-  // Hard (21-30 • 20s)
+  // Hard (21-30 • 30s)
   { title: '21. Static Helper Method', code: 'public static int sum(int a, int b) {\n  return a + b;\n}' },
   { title: '22. Class & Constructor', code: 'class Player {\n  String name;\n  Player(String name) { this.name = name; }\n}' },
   { title: '23. Getter Encapsulation', code: 'private int score = 0;\npublic int getScore() { return score; }' },

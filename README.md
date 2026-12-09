@@ -8,7 +8,7 @@
 
 - **6 Language Tracks · 180 Progressive Levels (30 per language)**
   - Ordered progression: **Python → C → C++ → Java → JavaScript → HTML / CSS**
-  - Each track scales across **Easy (30s)**, **Moderate (25s)**, and **Hard (20s)** rounds
+  - Each track scales across **Easy (35s)**, **Moderate (33s)**, and **Hard (30s)** rounds
   - Direct links to official documentation for every language (`docs.python.org`, `cppreference.com`, Oracle Java 21 Docs, MDN Web Docs)
 - **Tactile Typing Arena & Live Telemetry**
   - Real-time **WPM**, **Accuracy (%)**, **Streak Multiplier (`1x`–`4x`)**, countdown timer, and character-by-character mistake tracking

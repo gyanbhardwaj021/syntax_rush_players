@@ -506,7 +506,7 @@ export const TOPIC_KNOWLEDGE: Record<LanguageId, TopicKnowledgeEntry[]> = {
     {
       concept: 'C-Strings (char[])',
       syntaxRule: 'Strings in C are null-terminated char arrays printed with the %s specifier.',
-      targetPattern: 'char name[] = "Ria";',
+      targetPattern: 'char name[] = "{{PLAYER_NAME}}";',
     },
     {
       concept: 'Conditional if / else',
@@ -623,7 +623,7 @@ export const TOPIC_KNOWLEDGE: Record<LanguageId, TopicKnowledgeEntry[]> = {
     {
       concept: 'Modern Strings (std::string)',
       syntaxRule: 'Include <string> to use safe, resizable std::string objects instead of raw char arrays.',
-      targetPattern: 'std::string tag = "Dev";',
+      targetPattern: 'std::string tag = "{{PLAYER_NAME}}";',
     },
     {
       concept: 'Floating-Point & Boolean Types',

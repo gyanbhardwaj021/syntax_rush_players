@@ -55,15 +55,15 @@ const PRESET_QUESTIONS: PresetQuestion[] = [
   },
   {
     category: 'speed',
-    label: 'Beat 20s Hard Timer Panic',
+    label: 'Beat 30s Hard Timer Panic',
     prompt:
-      'I panic and make typos when the 20s Hard countdown turns red. How should I pace my eyes and fingers?',
+      'I panic and make typos when the 30s Hard countdown turns red. How should I pace my eyes and fingers?',
   },
   {
     category: 'speed',
-    label: 'Smooth Tab & Enter Rhythm',
+    label: 'Smooth Tab & Indentation Rhythm',
     prompt:
-      'Give me a finger-placement rhythm tip for handling Tab 2-space indentation and Enter newlines smoothly.',
+      'Give me a finger-placement rhythm tip for handling Tab 2-space indentation and multi-line code transitions smoothly.',
   },
   {
     category: 'speed',
