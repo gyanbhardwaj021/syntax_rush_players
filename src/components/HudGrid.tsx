@@ -97,8 +97,8 @@ export function HudGrid() {
             )}
 
             <span
-              className="font-code text-[13px] font-bold tabular-nums whitespace-nowrap"
-              style={{ color: card.label === 'Accuracy' ? '#648b7a' : 'var(--text-muted)' }}
+              className="font-code text-[13px] font-extrabold tabular-nums whitespace-nowrap"
+              style={{ color: 'var(--text-primary)' }}
             >
               {card.sub}
             </span>
