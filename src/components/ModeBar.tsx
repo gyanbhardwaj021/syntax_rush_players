@@ -4,14 +4,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
-  RotateCcw,
   Star,
 } from 'lucide-react';
 import { CAMPAIGNS, getCampaignsForTrack, QUESTION_BANK, TOPIC_CAMPAIGNS } from '../data/campaigns';
 import { useGame } from '../context/GameContext';
 
 export function ModeBar() {
-  const { progress, typingState, selectLevel, retryLevel, openNotes, setActiveModal } = useGame();
+  const { progress, typingState, selectLevel, openNotes, setActiveModal } = useGame();
   const { track, lang, levelIndex } = typingState;
 
   const activeMap = getCampaignsForTrack(track);
@@ -22,7 +21,9 @@ export function ModeBar() {
   const levelStars =
     track === 'bank'
       ? progress.bankStars?.[QUESTION_BANK[lang][levelIndex]?.id ?? ''] ?? 0
-      : progress.stars[lang]?.[levelIndex] ?? 0;
+      : track === 'topics'
+        ? progress.topicStars?.[lang]?.[levelIndex] ?? 0
+        : progress.stars[lang]?.[levelIndex] ?? 0;
 
   const leetcodeTierLevels = CAMPAIGNS[lang].filter((lvl) => lvl.tier === currentLevel.tier);
   const topicTierLevels = TOPIC_CAMPAIGNS[lang].filter((lvl) => lvl.tier === currentLevel.tier);
@@ -36,51 +37,8 @@ export function ModeBar() {
       {/* Top Row: LeetCode + Topics + Question Bank Dropdowns + Stars + Nav Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 min-w-0">
-          {/* Side-by-side LeetCode Questions, Syntax Topics & Question Bank Dropdowns */}
+          {/* Side-by-side Syntax Topics, LeetCode Questions & Question Bank Dropdowns */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-xs sm:text-sm min-w-0">
-            {/* LeetCode Question Dropdown */}
-            <div className="relative flex items-center min-w-0">
-              <select
-                aria-label="Select LeetCode question"
-                title="Select LeetCode question"
-                value={track === 'leetcode' ? String(levelIndex) : ''}
-                onChange={(e) => {
-                  if (e.target.value !== '') {
-                    selectLevel(lang, Number(e.target.value), 'leetcode');
-                  }
-                }}
-                className={`neu-keycap appearance-none rounded-xl pl-3 pr-8 py-2 text-xs sm:text-sm font-semibold cursor-pointer max-w-[165px] sm:max-w-[180px] xl:max-w-[205px] min-h-[40px] truncate ${
-                  track === 'leetcode' ? 'active-lang' : ''
-                }`}
-                style={{
-                  color: track === 'leetcode' ? 'var(--text-primary)' : 'var(--text-muted)',
-                }}
-              >
-                {track !== 'leetcode' && (
-                  <option
-                    value=""
-                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-muted)' }}
-                  >
-                    LeetCode ({currentLevel.tier})
-                  </option>
-                )}
-                {leetcodeTierLevels.map((lvl) => (
-                  <option
-                    key={lvl.index}
-                    value={String(lvl.index)}
-                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
-                  >
-                    {lvl.title}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="w-4 h-4 pointer-events-none absolute right-2.5"
-                style={{ color: track === 'leetcode' ? 'var(--accent-primary)' : 'var(--text-muted)' }}
-                aria-hidden="true"
-              />
-            </div>
-
             {/* Syntax Topics Dropdown */}
             <div className="relative flex items-center min-w-0">
               <select
@@ -120,6 +78,49 @@ export function ModeBar() {
               <ChevronDown
                 className="w-4 h-4 pointer-events-none absolute right-2.5"
                 style={{ color: track === 'topics' ? 'var(--accent-primary)' : 'var(--text-muted)' }}
+                aria-hidden="true"
+              />
+            </div>
+
+            {/* LeetCode Question Dropdown */}
+            <div className="relative flex items-center min-w-0">
+              <select
+                aria-label="Select LeetCode question"
+                title="Select LeetCode question"
+                value={track === 'leetcode' ? String(levelIndex) : ''}
+                onChange={(e) => {
+                  if (e.target.value !== '') {
+                    selectLevel(lang, Number(e.target.value), 'leetcode');
+                  }
+                }}
+                className={`neu-keycap appearance-none rounded-xl pl-3 pr-8 py-2 text-xs sm:text-sm font-semibold cursor-pointer max-w-[165px] sm:max-w-[180px] xl:max-w-[205px] min-h-[40px] truncate ${
+                  track === 'leetcode' ? 'active-lang' : ''
+                }`}
+                style={{
+                  color: track === 'leetcode' ? 'var(--text-primary)' : 'var(--text-muted)',
+                }}
+              >
+                {track !== 'leetcode' && (
+                  <option
+                    value=""
+                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-muted)' }}
+                  >
+                    LeetCode ({currentLevel.tier})
+                  </option>
+                )}
+                {leetcodeTierLevels.map((lvl) => (
+                  <option
+                    key={lvl.index}
+                    value={String(lvl.index)}
+                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+                  >
+                    {lvl.title}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="w-4 h-4 pointer-events-none absolute right-2.5"
+                style={{ color: track === 'leetcode' ? 'var(--accent-primary)' : 'var(--text-muted)' }}
                 aria-hidden="true"
               />
             </div>
@@ -188,7 +189,7 @@ export function ModeBar() {
           </div>
         </div>
 
-        {/* Prev / Next / Bank / Retry / Notes */}
+        {/* Prev / Next / Bank / Notes */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -224,15 +225,6 @@ export function ModeBar() {
           >
             <Layers className="w-3.5 h-3.5" />
             <span>Bank</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={retryLevel}
-            className="neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Retry</span>
           </button>
 
           <button

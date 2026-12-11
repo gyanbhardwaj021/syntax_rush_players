@@ -4,6 +4,8 @@ export type DifficultyTier = 'Easy' | 'Moderate' | 'Hard';
 
 export type PracticeTrack = 'leetcode' | 'topics' | 'bank';
 
+export type TypingSkillLevel = 'rookie' | 'intermediate' | 'pro';
+
 export interface CampaignLevel {
   index: number;
   title: string;
@@ -44,6 +46,7 @@ export interface RunHistoryItem {
 export interface PlayerProgress {
   callsign: string;
   passwordHash: string;
+  typingSkill?: TypingSkillLevel;
   soundEnabled: boolean;
   crtEnabled: boolean; // true = Light Ceramic Soft UI, false = Dark Obsidian
   totalScore: number;
@@ -52,6 +55,8 @@ export interface PlayerProgress {
   bestStreak: number;
   unlocked: Record<LanguageId, number>;
   stars: Record<LanguageId, number[]>;
+  topicUnlocked?: Record<LanguageId, number>;
+  topicStars?: Record<LanguageId, number[]>;
   bankStars?: Record<string, number>;
   runHistory: RunHistoryItem[];
 }

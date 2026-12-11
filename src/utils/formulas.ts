@@ -1,4 +1,46 @@
-import type { LanguageId, PlayerProgress, RankTier } from '../types/game';
+import type {
+  LanguageId,
+  PlayerProgress,
+  PracticeTrack,
+  RankTier,
+  TypingSkillLevel,
+} from '../types/game';
+
+export const TYPING_SKILL_STAGES: Array<{
+  id: TypingSkillLevel;
+  label: string;
+  tagline: string;
+  timerRule: string;
+}> = [
+  {
+    id: 'rookie',
+    label: 'Rookie',
+    tagline: 'New to code typing',
+    timerRule: 'No countdown timer even in Topics — learn syntax stress-free.',
+  },
+  {
+    id: 'intermediate',
+    label: 'Intermediate',
+    tagline: 'Comfortable with basics',
+    timerRule: 'Countdown timer active in Topics · Untimed in LeetCode & Q-Bank.',
+  },
+  {
+    id: 'pro',
+    label: 'Pro',
+    tagline: 'Speed-focused developer',
+    timerRule: 'Countdown timer always active across Topics, LeetCode & Q-Bank.',
+  },
+];
+
+export function isTimerEnabledForTrack(
+  skill: TypingSkillLevel | undefined,
+  track: PracticeTrack,
+): boolean {
+  const stage = skill ?? 'intermediate';
+  if (stage === 'rookie') return false;
+  if (stage === 'pro') return true;
+  return track === 'topics';
+}
 
 export function calculateLiveWpm(correctKeystrokes: number, elapsedSeconds: number): number {
   if (correctKeystrokes <= 0) return 0;
@@ -36,7 +78,10 @@ export function calculateStars(accuracy: number, wpm: number): 1 | 2 | 3 {
 export function countClearedLevels(progress: PlayerProgress): number {
   const langs: LanguageId[] = ['python', 'c', 'cpp', 'java', 'javascript', 'htmlcss'];
   return langs.reduce(
-    (sum, lang) => sum + (progress.stars[lang]?.filter((s) => s > 0).length ?? 0),
+    (sum, lang) =>
+      sum +
+      (progress.stars[lang]?.filter((s) => s > 0).length ?? 0) +
+      (progress.topicStars?.[lang]?.filter((s) => s > 0).length ?? 0),
     0,
   );
 }
@@ -44,7 +89,10 @@ export function countClearedLevels(progress: PlayerProgress): number {
 export function countTotalStars(progress: PlayerProgress): number {
   const langs: LanguageId[] = ['python', 'c', 'cpp', 'java', 'javascript', 'htmlcss'];
   return langs.reduce(
-    (sum, lang) => sum + (progress.stars[lang]?.reduce((acc, s) => acc + s, 0) ?? 0),
+    (sum, lang) =>
+      sum +
+      (progress.stars[lang]?.reduce((acc, s) => acc + s, 0) ?? 0) +
+      (progress.topicStars?.[lang]?.reduce((acc, s) => acc + s, 0) ?? 0),
     0,
   );
 }

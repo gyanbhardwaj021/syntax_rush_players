@@ -1,9 +1,14 @@
 import { Clock } from 'lucide-react';
 import { useGame } from '../context/GameContext';
+import { isTimerEnabledForTrack } from '../utils/formulas';
 
 export function CountdownBar() {
-  const { typingState } = useGame();
-  const { startTimeMs, timeLimitSec, timeRemainingSec, timedOut, completed } = typingState;
+  const { progress, typingState } = useGame();
+  const { track, startTimeMs, timeLimitSec, timeRemainingSec, timedOut, completed } = typingState;
+
+  if (!isTimerEnabledForTrack(progress.typingSkill, track)) {
+    return null;
+  }
 
   const pct = Math.max(0, Math.min(100, (timeRemainingSec / timeLimitSec) * 100));
 

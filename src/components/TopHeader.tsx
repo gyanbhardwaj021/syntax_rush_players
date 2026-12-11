@@ -1,16 +1,11 @@
 import {
-  Layers,
-  Map as MapIcon,
   Moon,
   ShieldCheck,
   Sun,
-  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { TOTAL_BANK_QUESTIONS } from '../data/questionBank';
 import { useGame } from '../context/GameContext';
-import { countClearedLevels } from '../utils/formulas';
 
 export function TopHeader() {
   const {
@@ -19,10 +14,8 @@ export function TopHeader() {
     setActiveModal,
     toggleSound,
     toggleTheme,
-    supabase,
   } = useGame();
 
-  const clearedCount = countClearedLevels(progress);
   const isLight = progress.crtEnabled;
 
   return (
@@ -53,52 +46,18 @@ export function TopHeader() {
       <nav aria-label="Workspace actions" className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          onClick={() => setActiveModal('gate')}
+          onClick={() => setActiveModal('profile')}
           className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-          title="Account Access Gate"
+          title="Account Profile"
         >
           <ShieldCheck
             className="w-4 h-4 shrink-0"
             style={{ color: isGuestSession ? 'var(--amber-warn)' : 'var(--neon-green)' }}
           />
           <span className="max-w-[120px] truncate">{progress.callsign}</span>
-          <span style={{ color: 'var(--text-muted)' }}>
-            {isGuestSession ? '· Guest' : '· Verified'}
+          <span className="capitalize" style={{ color: 'var(--text-muted)' }}>
+            · {isGuestSession ? 'Guest' : progress.typingSkill ?? 'Intermediate'}
           </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveModal('map')}
-          className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-        >
-          <MapIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--cyber-cyan)' }} />
-          <span>Map</span>
-          <span className="font-code tabular-nums" style={{ color: 'var(--text-muted)' }}>
-            {clearedCount}/180
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveModal('bank')}
-          className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-          title="Open Fresh LeetCode Question Bank"
-        >
-          <Layers className="w-4 h-4 shrink-0" style={{ color: 'var(--neon-green)' }} />
-          <span>Question Bank</span>
-          <span className="font-code tabular-nums" style={{ color: 'var(--text-muted)' }}>
-            {TOTAL_BANK_QUESTIONS}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveModal('rivals')}
-          className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-        >
-          <Trophy className="w-4 h-4 shrink-0" style={{ color: 'var(--amber-warn)' }} />
-          <span>Rank</span>
         </button>
 
         <button

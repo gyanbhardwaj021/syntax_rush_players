@@ -1,28 +1,36 @@
-import React, { useState } from 'react';
-import { Lock, LogOut, ShieldCheck, UserCheck, UserPlus, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Lock, UserCheck, UserPlus, X } from 'lucide-react';
 import { useGame } from '../../context/GameContext';
 
 export function PlayerGateModal() {
   const {
     activeModal,
     setActiveModal,
-    progress,
+    gateTab,
+    setGateTab,
     isGuestSession,
     isLocked,
     loginAccount,
     signUpAccount,
     enterGuestMode,
-    logoutAndLock,
   } = useGame();
 
-  const isFirstVisitGate = isLocked && isGuestSession;
-  const [mode, setMode] = useState<'login' | 'signup'>(isFirstVisitGate ? 'signup' : 'login');
   const [callsign, setCallsign] = useState('');
   const [secret, setSecret] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (activeModal === 'gate') {
+      setError(null);
+      setCallsign('');
+      setSecret('');
+    }
+  }, [activeModal, gateTab]);
+
   if (activeModal !== 'gate') return null;
+
+  const isFirstVisitGate = isLocked && isGuestSession;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +38,7 @@ export function PlayerGateModal() {
     setSubmitting(true);
     try {
       const res =
-        mode === 'login'
+        gateTab === 'login'
           ? await loginAccount(callsign, secret)
           : await signUpAccount(callsign, secret);
       if (!res.ok) {
@@ -54,7 +62,7 @@ export function PlayerGateModal() {
     >
       <div className="neu-raised rounded-2xl w-full max-w-md p-6 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             {isFirstVisitGate ? (
               <div className="w-11 h-11 rounded-xl neu-raised-sm bg-[#111827] flex items-center justify-center shrink-0 overflow-hidden">
                 <img
@@ -63,24 +71,28 @@ export function PlayerGateModal() {
                   className="w-full h-full object-cover"
                 />
               </div>
-            ) : isLocked ? (
-              <Lock className="w-5 h-5" style={{ color: 'var(--laser-pink)' }} />
             ) : (
-              <ShieldCheck className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
+              <div className="w-10 h-10 rounded-xl neu-raised-sm flex items-center justify-center shrink-0">
+                {gateTab === 'signup' ? (
+                  <UserPlus className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
+                ) : (
+                  <Lock className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
+                )}
+              </div>
             )}
             <div>
               <h2 id="gate-modal-title" className="font-display text-lg font-bold">
                 {isFirstVisitGate
                   ? 'Welcome to SYNTAX RUSH'
-                  : isLocked
-                    ? 'Session Locked — Access Gate'
-                    : 'Player Access Gate'}
+                  : gateTab === 'signup'
+                    ? 'Create New Account'
+                    : 'Log In to SYNTAX RUSH'}
               </h2>
-              {isFirstVisitGate && (
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Create your coder profile or log in to start practicing
-                </p>
-              )}
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                {gateTab === 'signup'
+                  ? 'Sign up to save progress and choose your typing stage'
+                  : 'Enter your Coder Name and Password / PIN'}
+              </p>
             </div>
           </div>
 
@@ -88,52 +100,24 @@ export function PlayerGateModal() {
             <button
               type="button"
               onClick={() => setActiveModal(null)}
-              aria-label="Close access gate"
-              className="neu-keycap rounded-xl p-2 cursor-pointer"
+              aria-label="Close authentication dialog"
+              className="neu-keycap rounded-xl p-2 cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        {/* Active Account Banner */}
-        {!isLocked && (
-          <div className="neu-inset rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Active Session
-              </p>
-              <p className="text-sm font-bold truncate">
-                {progress.callsign}{' '}
-                <span className="font-normal text-xs" style={{ color: 'var(--text-muted)' }}>
-                  ({isGuestSession ? 'In-Memory Guest' : 'Protected Profile'})
-                </span>
-              </p>
-            </div>
-            {!isGuestSession && (
-              <button
-                type="button"
-                onClick={logoutAndLock}
-                className="neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
-                style={{ color: 'var(--laser-pink)' }}
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Logout & Lock</span>
-              </button>
-            )}
-          </div>
-        )}
-
         {/* Mode Switch */}
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => {
-              setMode('login');
+              setGateTab('login');
               setError(null);
             }}
-            className={`neu-keycap rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-              mode === 'login' ? 'active-lang' : ''
+            className={`neu-keycap rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] ${
+              gateTab === 'login' ? 'active-lang' : ''
             }`}
           >
             <UserCheck className="w-4 h-4" />
@@ -142,11 +126,11 @@ export function PlayerGateModal() {
           <button
             type="button"
             onClick={() => {
-              setMode('signup');
+              setGateTab('signup');
               setError(null);
             }}
-            className={`neu-keycap rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-              mode === 'signup' ? 'active-lang' : ''
+            className={`neu-keycap rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer min-h-[42px] ${
+              gateTab === 'signup' ? 'active-lang' : ''
             }`}
           >
             <UserPlus className="w-4 h-4" />
@@ -196,9 +180,9 @@ export function PlayerGateModal() {
           >
             {submitting
               ? 'Verifying...'
-              : mode === 'login'
-                ? 'Unlock & Load Profile'
-                : 'Create Protected Profile'}
+              : gateTab === 'login'
+                ? 'Log In & Continue'
+                : 'Sign Up & Continue'}
           </button>
         </form>
 
@@ -209,9 +193,9 @@ export function PlayerGateModal() {
           <button
             type="button"
             onClick={enterGuestMode}
-            className="neu-keycap rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="neu-keycap rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer min-h-[40px]"
           >
-            Temporary Guest Mode
+            Continue as Guest
           </button>
         </div>
       </div>

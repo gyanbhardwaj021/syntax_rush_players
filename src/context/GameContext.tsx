@@ -5,6 +5,7 @@ import type {
   PlayerProgress,
   PracticeTrack,
   RunHistoryItem,
+  TypingSkillLevel,
 } from '../types/game';
 import { QUESTION_BANK } from '../data/questionBank';
 import { calculateRankRp, countClearedLevels, countTotalStars } from '../utils/formulas';
@@ -16,22 +17,60 @@ import { useTypingEngine } from '../hooks/useTypingEngine';
 
 const ACCOUNTS_STORAGE_KEY = 'syntax_rush_accounts_v1';
 const ACTIVE_SESSION_KEY = 'syntax_rush_active_user_v1';
+const THEME_OVERRIDE_KEY = 'syntax_rush_theme_override_v1';
 const LEADERBOARD_CACHE_TTL_MS = 7 * 60 * 1000; // 7 minutes
 
-export type ModalId = null | 'gate' | 'map' | 'bank' | 'rivals' | 'supabase' | 'coach' | 'notes';
+function getSystemPrefersLight(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true;
+  }
+  return !window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function loadThemeOverride(): 'light' | 'dark' | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(THEME_OVERRIDE_KEY);
+    return raw === 'light' || raw === 'dark' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export type ModalId =
+  | null
+  | 'gate'
+  | 'profile'
+  | 'skill'
+  | 'map'
+  | 'bank'
+  | 'rivals'
+  | 'supabase'
+  | 'coach'
+  | 'notes';
 
 function createBlankProgress(callsign: string, passwordHash = ''): PlayerProgress {
   return {
     callsign,
     passwordHash,
+    typingSkill: 'intermediate',
     soundEnabled: true,
-    crtEnabled: true, // true = Light Ceramic Soft UI, false = Dark Obsidian
+    crtEnabled: getSystemPrefersLight(), // true = Light Ceramic Soft UI, false = Dark Obsidian
     totalScore: 0,
     bestWpm: 0,
     bestAccuracy: 100,
     bestStreak: 0,
     unlocked: { python: 0, javascript: 0, htmlcss: 0, c: 0, cpp: 0, java: 0 },
     stars: {
+      python: Array(30).fill(0),
+      javascript: Array(30).fill(0),
+      htmlcss: Array(30).fill(0),
+      c: Array(30).fill(0),
+      cpp: Array(30).fill(0),
+      java: Array(30).fill(0),
+    },
+    topicUnlocked: { python: 0, javascript: 0, htmlcss: 0, c: 0, cpp: 0, java: 0 },
+    topicStars: {
       python: Array(30).fill(0),
       javascript: Array(30).fill(0),
       htmlcss: Array(30).fill(0),
@@ -63,6 +102,18 @@ function normalizeProgress(raw: PlayerProgress): PlayerProgress {
       c: ensureStars(raw.stars?.c),
       cpp: ensureStars(raw.stars?.cpp),
       java: ensureStars(raw.stars?.java),
+    },
+    topicUnlocked: {
+      ...(base.topicUnlocked as Record<LanguageId, number>),
+      ...(raw.topicUnlocked || {}),
+    },
+    topicStars: {
+      python: ensureStars(raw.topicStars?.python),
+      javascript: ensureStars(raw.topicStars?.javascript),
+      htmlcss: ensureStars(raw.topicStars?.htmlcss),
+      c: ensureStars(raw.topicStars?.c),
+      cpp: ensureStars(raw.topicStars?.cpp),
+      java: ensureStars(raw.topicStars?.java),
     },
     bankStars:
       raw.bankStars && typeof raw.bankStars === 'object' ? { ...raw.bankStars } : {},
@@ -126,6 +177,10 @@ interface GameContextValue {
   isLocked: boolean;
   activeModal: ModalId;
   setActiveModal: (modal: ModalId) => void;
+  gateTab: 'login' | 'signup';
+  setGateTab: (tab: 'login' | 'signup') => void;
+  openAuthGate: (tab?: 'login' | 'signup') => void;
+  setTypingSkill: (skill: TypingSkillLevel) => void;
   notesLang: LanguageId;
   setNotesLang: (lang: LanguageId) => void;
   openNotes: (lang?: LanguageId) => void;
@@ -164,6 +219,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [isGuestSession, setIsGuestSession] = useState<boolean>(initial.isGuestSession);
   const [isLocked, setIsLocked] = useState<boolean>(initial.requiresAuth);
   const [activeModal, setActiveModal] = useState<ModalId>(initial.requiresAuth ? 'gate' : null);
+  const [gateTab, setGateTab] = useState<'login' | 'signup'>(
+    initial.requiresAuth && initial.isGuestSession ? 'signup' : 'login',
+  );
   const [notesLang, setNotesLang] = useState<LanguageId>('python');
   const [leaderboard, setLeaderboard] = useState<PlayerLeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
@@ -195,6 +253,25 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const refreshLeaderboardRef = useRef<(force?: boolean) => Promise<void>>(async () => {});
   const synth = useArcadeSynth(progress.soundEnabled);
 
+  const [systemPrefersLight, setSystemPrefersLight] = useState<boolean>(() =>
+    getSystemPrefersLight(),
+  );
+  const [themeOverride, setThemeOverride] = useState<'light' | 'dark' | null>(() =>
+    loadThemeOverride(),
+  );
+  const isLightTheme = themeOverride === null ? systemPrefersLight : themeOverride === 'light';
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemPrefersLight(!e.matches);
+    };
+    setSystemPrefersLight(!mediaQuery.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (autoRefreshTimerRef.current !== null) {
@@ -207,12 +284,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   // Apply Light Ceramic (:root) vs Dark Obsidian (.dark-neu)
   useEffect(() => {
     const root = document.documentElement;
-    if (progress.crtEnabled) {
+    if (isLightTheme) {
       root.classList.remove('dark-neu');
     } else {
       root.classList.add('dark-neu');
     }
-  }, [progress.crtEnabled]);
+  }, [isLightTheme]);
 
   const persistProgress = useCallback(
     (nextProgress: PlayerProgress, guest: boolean) => {
@@ -245,18 +322,34 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }) => {
       setProgress((prev) => {
         const isBank = result.track === 'bank';
-        const prevStars = prev.stars[result.lang] || Array(30).fill(0);
-        const nextLangStars = [...prevStars];
-        if (!isBank) {
-          nextLangStars[result.levelIndex] = Math.max(
-            nextLangStars[result.levelIndex] || 0,
+        const isTopics = result.track === 'topics';
+
+        const prevLeetStars = prev.stars[result.lang] || Array(30).fill(0);
+        const nextLeetStars = [...prevLeetStars];
+        if (!isBank && !isTopics) {
+          nextLeetStars[result.levelIndex] = Math.max(
+            nextLeetStars[result.levelIndex] || 0,
             result.stars,
           );
         }
 
-        const nextUnlockedVal = isBank
-          ? prev.unlocked[result.lang] || 0
-          : Math.min(29, Math.max(prev.unlocked[result.lang] || 0, result.levelIndex + 1));
+        const prevTopicStars = prev.topicStars?.[result.lang] || Array(30).fill(0);
+        const nextTopicStars = [...prevTopicStars];
+        if (isTopics) {
+          nextTopicStars[result.levelIndex] = Math.max(
+            nextTopicStars[result.levelIndex] || 0,
+            result.stars,
+          );
+        }
+
+        const nextUnlockedVal =
+          !isBank && !isTopics
+            ? Math.min(29, Math.max(prev.unlocked[result.lang] || 0, result.levelIndex + 1))
+            : prev.unlocked[result.lang] || 0;
+
+        const nextTopicUnlockedVal = isTopics
+          ? Math.min(29, Math.max(prev.topicUnlocked?.[result.lang] || 0, result.levelIndex + 1))
+          : prev.topicUnlocked?.[result.lang] || 0;
 
         const nextBankStars = { ...(prev.bankStars || {}) };
         if (isBank) {
@@ -287,7 +380,22 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           },
           stars: {
             ...prev.stars,
-            [result.lang]: nextLangStars,
+            [result.lang]: nextLeetStars,
+          },
+          topicUnlocked: {
+            ...(prev.topicUnlocked || { python: 0, javascript: 0, htmlcss: 0, c: 0, cpp: 0, java: 0 }),
+            [result.lang]: nextTopicUnlockedVal,
+          },
+          topicStars: {
+            ...(prev.topicStars || {
+              python: Array(30).fill(0),
+              javascript: Array(30).fill(0),
+              htmlcss: Array(30).fill(0),
+              c: Array(30).fill(0),
+              cpp: Array(30).fill(0),
+              java: Array(30).fill(0),
+            }),
+            [result.lang]: nextTopicStars,
           },
           bankStars: nextBankStars,
           runHistory: nextHistory,
@@ -311,9 +419,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   );
 
   const engine = useTypingEngine({
+    initialTrack: 'topics',
     initialLang: 'python',
-    initialLevelIndex: initial.progress.unlocked.python || 0,
+    initialLevelIndex: initial.progress.topicUnlocked?.python || 0,
     playerCallsign: progress.callsign,
+    typingSkill: progress.typingSkill ?? 'intermediate',
     playKeyHit: synth.playKeyHit,
     playTypoBuzz: synth.playTypoBuzz,
     playVictoryArpeggio: synth.playVictoryArpeggio,
@@ -325,14 +435,20 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const selectLanguage = useCallback(
     (lang: LanguageId) => {
-      if (engine.typingState.track === 'bank') {
+      const curTrack = engine.typingState.track;
+      if (curTrack === 'bank') {
         engine.loadLevel(lang, 0, undefined, 'bank');
         return;
       }
+      if (curTrack === 'topics') {
+        const targetIndex = Math.min(29, progress.topicUnlocked?.[lang] || 0);
+        engine.loadLevel(lang, targetIndex, undefined, 'topics');
+        return;
+      }
       const targetIndex = Math.min(29, progress.unlocked[lang] || 0);
-      engine.loadLevel(lang, targetIndex, undefined, engine.typingState.track);
+      engine.loadLevel(lang, targetIndex, undefined, 'leetcode');
     },
-    [engine, progress.unlocked],
+    [engine, progress.topicUnlocked, progress.unlocked],
   );
 
   const selectLevel = useCallback(
@@ -348,17 +464,49 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, [isGuestSession, persistProgress, progress]);
 
   const toggleTheme = useCallback(() => {
-    const next = { ...progress, crtEnabled: !progress.crtEnabled };
+    const nextLight = !isLightTheme;
+    const nextOverride: 'light' | 'dark' = nextLight ? 'light' : 'dark';
+    setThemeOverride(nextOverride);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(THEME_OVERRIDE_KEY, nextOverride);
+    }
+    const next = { ...progress, crtEnabled: nextLight };
     persistProgress(next, isGuestSession);
-  }, [isGuestSession, persistProgress, progress]);
+  }, [isGuestSession, isLightTheme, persistProgress, progress]);
 
   const resetProgress = useCallback(() => {
     const fresh = createBlankProgress(progress.callsign, progress.passwordHash);
     fresh.soundEnabled = progress.soundEnabled;
     fresh.crtEnabled = progress.crtEnabled;
+    fresh.typingSkill = progress.typingSkill ?? 'intermediate';
     persistProgress(fresh, isGuestSession);
     engine.loadLevel(engine.typingState.lang, 0, fresh.callsign);
-  }, [engine, isGuestSession, persistProgress, progress.callsign, progress.crtEnabled, progress.passwordHash, progress.soundEnabled]);
+  }, [
+    engine,
+    isGuestSession,
+    persistProgress,
+    progress.callsign,
+    progress.crtEnabled,
+    progress.passwordHash,
+    progress.soundEnabled,
+    progress.typingSkill,
+  ]);
+
+  const setTypingSkill = useCallback(
+    (skill: TypingSkillLevel) => {
+      const next = { ...progress, typingSkill: skill };
+      persistProgress(next, isGuestSession);
+      if (engine.typingState.startTimeMs !== null) {
+        engine.retryLevel();
+      }
+    },
+    [engine, isGuestSession, persistProgress, progress],
+  );
+
+  const openAuthGate = useCallback((tab: 'login' | 'signup' = 'login') => {
+    setGateTab(tab);
+    setActiveModal('gate');
+  }, []);
 
   const signUpAccount = useCallback(
     async (rawCallsign: string, secret: string): Promise<{ ok: boolean; error?: string }> => {
@@ -399,8 +547,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setProgress(fresh);
       setIsGuestSession(false);
       setIsLocked(false);
-      setActiveModal(null);
-      engine.loadLevel('python', 0, fresh.callsign);
+      setActiveModal('skill');
+      engine.loadLevel('python', 0, fresh.callsign, 'topics');
       setAuthRefreshSeq((n) => n + 1);
 
       return { ok: true };
@@ -459,7 +607,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setIsGuestSession(false);
       setIsLocked(false);
       setActiveModal(null);
-      engine.loadLevel(engine.typingState.lang, found.unlocked[engine.typingState.lang] || 0, found.callsign);
+      const activeLang = engine.typingState.lang;
+      const activeTrack = engine.typingState.track;
+      const startIdx =
+        activeTrack === 'bank'
+          ? 0
+          : activeTrack === 'topics'
+            ? found.topicUnlocked?.[activeLang] || 0
+            : found.unlocked[activeLang] || 0;
+      engine.loadLevel(activeLang, startIdx, found.callsign, activeTrack);
       setAuthRefreshSeq((n) => n + 1);
 
       return { ok: true };
@@ -476,12 +632,20 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setIsGuestSession(true);
     setIsLocked(false);
     setActiveModal(null);
-    engine.loadLevel('python', 0, guestProfile.callsign);
+    engine.loadLevel('python', 0, guestProfile.callsign, 'topics');
   }, [engine, progress.crtEnabled, progress.soundEnabled]);
 
   const logoutAndLock = useCallback(() => {
     window.localStorage.removeItem(ACTIVE_SESSION_KEY);
+    setProgress((prev) => {
+      const guest = createBlankProgress('Guest Rookie', '');
+      guest.soundEnabled = prev.soundEnabled;
+      guest.crtEnabled = prev.crtEnabled;
+      return guest;
+    });
+    setIsGuestSession(true);
     setIsLocked(true);
+    setGateTab('login');
     setActiveModal('gate');
   }, []);
 
@@ -644,12 +808,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     [engine.typingState.lang],
   );
 
+  const effectiveProgress = useMemo(
+    () => ({ ...progress, crtEnabled: isLightTheme }),
+    [isLightTheme, progress],
+  );
+
   const value: GameContextValue = {
-    progress,
+    progress: effectiveProgress,
     isGuestSession,
     isLocked,
     activeModal,
     setActiveModal,
+    gateTab,
+    setGateTab,
+    openAuthGate,
+    setTypingSkill,
     notesLang,
     setNotesLang,
     openNotes,

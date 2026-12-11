@@ -44,14 +44,14 @@ export function LevelMapModal() {
     useGame();
   const [viewLang, setViewLang] = useState<LanguageId>(typingState.lang);
   const [viewTrack, setViewTrack] = useState<PracticeTrack>(
-    typingState.track === 'bank' ? 'leetcode' : typingState.track,
+    typingState.track === 'bank' ? 'topics' : typingState.track,
   );
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     if (activeModal === 'map') {
       setViewLang(typingState.lang);
-      setViewTrack(typingState.track === 'bank' ? 'leetcode' : typingState.track);
+      setViewTrack(typingState.track === 'bank' ? 'topics' : typingState.track);
       setConfirmReset(false);
     }
   }, [activeModal, typingState.lang, typingState.track]);
@@ -60,7 +60,10 @@ export function LevelMapModal() {
 
   const levels = getCampaignsForTrack(viewTrack)[viewLang];
   const viewMeta = LANGUAGE_META_MAP[viewLang];
-  const starsArr = progress.stars[viewLang] ?? Array(30).fill(0);
+  const starsArr =
+    viewTrack === 'topics'
+      ? (progress.topicStars?.[viewLang] ?? Array(30).fill(0))
+      : (progress.stars[viewLang] ?? Array(30).fill(0));
   const langEarnedStars = starsArr.reduce((sum, s) => sum + s, 0);
 
   return (

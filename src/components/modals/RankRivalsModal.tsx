@@ -67,7 +67,7 @@ export function RankRivalsModal() {
           label: 'Cleared Levels',
           me: clearedCount,
           them: rival.clearedCount,
-          format: (n: number) => `${n}/180`,
+          format: (n: number) => `${n}/360`,
         },
       ]
     : [];
@@ -155,7 +155,7 @@ export function RankRivalsModal() {
               Cleared
             </p>
             <p className="font-code text-base font-bold tabular-nums">
-              {clearedCount}/180
+              {clearedCount}/360
             </p>
           </div>
         </div>

@@ -155,12 +155,17 @@ export function CodingArena() {
           </div>
         </div>
 
-        <span
-          className="font-code text-xs tabular-nums whitespace-nowrap"
-          style={{ color: 'var(--text-muted)' }}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            retryLevel();
+          }}
+          className="neu-keycap rounded-xl px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[38px]"
         >
-          {typingState.errors === 0 ? 'Flawless' : `${typingState.errors} mistake(s)`}
-        </span>
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Retry</span>
+        </button>
       </div>
 
       {/* Hidden Desktop Textarea */}

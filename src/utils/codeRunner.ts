@@ -24,7 +24,7 @@ const PY_DRIVERS: string[] = [
   'print("Case: s=\'()[]{}\'")\nprint("Output:", Solution().isValid("()[]{}"))',
   'print("Case: n=5")\nprint("Output:", Solution().climbStairs(5))',
   'print("Case: prices=[7,1,5,3,6,4]")\nprint("Output:", Solution().maxProfit([7, 1, 5, 3, 6, 4]))',
-  'print("Case: s=\'racecar\'")\nprint("Output:", Solution().isPalindromeStr())',
+  'print("Case: s=\'racecar\'")\nprint("Output:", Solution().isPalindromeStr("racecar"))',
   'print("Case: nums=[1,2,3,1]")\nprint("Output:", Solution().containsDuplicate([1, 2, 3, 1]))',
   'print("Case: s=\'anagram\', t=\'nagaram\'")\nprint("Output:", Solution().isAnagram("anagram", "nagaram"))',
   'print("Case: nums=[3,0,1]")\nprint("Output:", Solution().missingNumber([3, 0, 1]))',
@@ -48,7 +48,7 @@ const PY_DRIVERS: string[] = [
   'print("Case: heights=[2,1,5,6,2,3]")\nprint("Output:", Solution().largestRectangleArea([2, 1, 5, 6, 2, 3]))',
   'print("Case: begin=\'hit\', end=\'cog\'")\nprint("Output:", Solution().ladderLength("hit", "cog", ["hot", "dot", "dog", "lot", "log", "cog"]))',
   'print("Case: nums=[1,3,-1,-3,5,3,6,7], k=3")\nprint("Output:", Solution().maxSlidingWindow([1, 3, -1, -3, 5, 3, 6, 7], 3))',
-  'mf = MedianFinder()\nprint("Case: stream=[1,2,3]")\nprint("Output:", mf.findMedian())',
+  'mf = MedianFinder()\nfor x in [1, 2, 3]:\n  mf.addNum(x)\nprint("Case: stream=[1,2,3]")\nprint("Output:", mf.findMedian())',
 ];
 
 const JS_DRIVERS: string[] = [
@@ -57,7 +57,7 @@ const JS_DRIVERS: string[] = [
   'console.log("Case: s=\\"()[]{}\\"");\nconsole.log("Output:", isValid("()[]{}"));',
   'console.log("Case: n=5");\nconsole.log("Output:", climbStairs(5));',
   'console.log("Case: prices=[7,1,5,3,6,4]");\nconsole.log("Output:", maxProfit([7, 1, 5, 3, 6, 4]));',
-  'console.log("Case: s=\\"racecar\\"");\nconsole.log("Output:", isPalinStr());',
+  'console.log("Case: s=\\"racecar\\"");\nconsole.log("Output:", isPalinStr("racecar"));',
   'console.log("Case: nums=[1,2,3,1]");\nconsole.log("Output:", containsDuplicate([1, 2, 3, 1]));',
   'console.log("Case: s=\\"anagram\\", t=\\"nagaram\\"");\nconsole.log("Output:", isAnagram("anagram", "nagaram"));',
   'console.log("Case: nums=[3,0,1]");\nconsole.log("Output:", missingNumber([3, 0, 1]));',
@@ -81,7 +81,7 @@ const JS_DRIVERS: string[] = [
   'console.log("Case: heights=[2,1,5,6,2,3]");\nconsole.log("Output:", largestRectangleArea([2, 1, 5, 6, 2, 3]));',
   'console.log("Case: begin=\\"hit\\", end=\\"cog\\"");\nconsole.log("Output:", ladderLength("hit", "cog", ["hot", "dot", "dog", "lot", "log", "cog"]));',
   'console.log("Case: nums=[1,3,-1,-3,5,3,6,7], k=3");\nconsole.log("Output:", JSON.stringify(maxSlidingWindow([1, 3, -1, -3, 5, 3, 6, 7], 3)));',
-  'const mf = new MedianFinder();\nconsole.log("Case: stream=[1,2,3]");\nconsole.log("Output:", mf.findMedian());',
+  'const mf = new MedianFinder();\n[1, 2, 3].forEach((x) => mf.addNum(x));\nconsole.log("Case: stream=[1,2,3]");\nconsole.log("Output:", mf.findMedian());',
 ];
 
 const C_DRIVERS: string[] = [
@@ -90,7 +90,7 @@ const C_DRIVERS: string[] = [
   'printf("Case: s=\\"()[]{}\\"\\nOutput: %s\\n", isValid("()[]{}") ? "true" : "false");',
   'printf("Case: n=5\\nOutput: %d\\n", climbStairs(5));',
   'int p[] = {7, 1, 5, 3, 6, 4};\nprintf("Case: prices=[7,1,5,3,6,4]\\nOutput: %d\\n", maxProfit(p, 6));',
-  'printf("Case: s=player_tag\\nOutput: %s\\n", isPalinStr() ? "true" : "false");',
+  'printf("Case: s=\\"racecar\\"\\nOutput: %s\\n", isPalinStr("racecar") ? "true" : "false");',
   'int nums[] = {1, 2, 3, 1};\nprintf("Case: nums=[1,2,3,1]\\nOutput: %s\\n", containsDuplicate(nums, 4) ? "true" : "false");',
   'printf("Case: s=\\"anagram\\", t=\\"nagaram\\"\\nOutput: %s\\n", isAnagram("anagram", "nagaram") ? "true" : "false");',
   'int nums[] = {3, 0, 1};\nprintf("Case: nums=[3,0,1]\\nOutput: %d\\n", missingNumber(nums, 3));',
@@ -98,22 +98,22 @@ const C_DRIVERS: string[] = [
   'printf("Case: s=\\"abcabcbb\\"\\nOutput: %d\\n", longestUnique("abcabcbb"));',
   'int h[] = {1, 8, 6, 2, 5, 4, 8, 3, 7};\nprintf("Case: height=[1..7]\\nOutput: %d\\n", maxArea(h, 9));',
   'int nums[] = {4, 5, 6, 7, 0, 1, 2};\nprintf("Case: nums=[4..2], target=0\\nOutput: %d\\n", searchRotated(nums, 7, 0));',
-  'printf("Case: strs=3\\nOutput: %d\\n", groupCount(3));',
+  'const char* strs[] = {"eat", "tea", "tan"};\nprintf("Case: strs=[eat,tea,tan]\\nOutput: %d groups\\n", groupCount(strs, 3));',
   'int nums[] = {-2, 1, -3, 4, -1, 2, 1, -5, 4};\nprintf("Case: nums=[-2..4]\\nOutput: %d\\n", maxSubArray(nums, 9));',
-  'printf("Case: intervals=3\\nOutput: %d\\n", mergeIntervalsCount(3));',
+  'int iv[3][2] = {{1, 3}, {2, 6}, {8, 10}};\nprintf("Case: intervals=[[1,3],[2,6],[8,10]]\\nOutput: %d merged\\n", mergeIntervalsCount(iv, 3));',
   'int nums[] = {2, 7, 9, 3, 1};\nprintf("Case: nums=[2,7,9,3,1]\\nOutput: %d\\n", rob(nums, 5));',
-  'int nums[] = {1, 2, 3, 4};\nprintf("Case: nums=[1,2,3,4]\\nOutput: %d\\n", productSelf(nums, 4));',
+  'int nums[] = {1, 2, 3, 4}, out[4];\nproductSelf(nums, 4, out);\nprintf("Case: nums=[1,2,3,4]\\nOutput: [%d,%d,%d,%d]\\n", out[0], out[1], out[2], out[3]);',
   'int coins[] = {1, 2, 5};\nprintf("Case: coins=[1,2,5], amount=11\\nOutput: %d\\n", coinChange(coins, 3, 11));',
-  'int nums[] = {1, 1, 1, 2, 2, 3};\nprintf("Case: nums=[1..3], k=2\\nOutput: %d\\n", topK(nums, 6, 2));',
+  'int nums[] = {1, 1, 1, 2, 2, 3}, out[2];\ntopK(nums, 6, 2, out);\nprintf("Case: nums=[1,1,1,2,2,3], k=2\\nOutput: [%d,%d]\\n", out[0], out[1]);',
   'int a[] = {1, 3}, b[] = {2};\nprintf("Case: a=[1,3], b=[2]\\nOutput: %.1f\\n", medianArrays(a, 2, b, 1));',
-  'int heads[] = {1, 1, 2};\nprintf("Case: k=3\\nOutput: %d\\n", mergeKListsHead(heads, 3));',
+  'int lists[3][3] = {{1, 4, 5}, {1, 3, 4}, {2, 6}}, sz[3] = {3, 3, 2}, out[8];\nmergeKLists(lists, sz, 3, out);\nprintf("Case: lists=[[1,4,5],[1,3,4],[2,6]]\\nOutput: [%d,%d,%d,%d,%d,%d,%d,%d]\\n", out[0], out[1], out[2], out[3], out[4], out[5], out[6], out[7]);',
   'int h[] = {0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1};\nprintf("Case: height=[0..1]\\nOutput: %d\\n", trap(h, 12));',
   'printf("Case: n=4\\nOutput: %d\\n", totalNQueens(4));',
   'printf("Case: w1=\\"horse\\", w2=\\"ros\\"\\nOutput: %d\\n", minDistance("horse", "ros"));',
   'printf("Case: s=\\"ADOBECODEBANC\\", t=\\"ABC\\"\\nOutput: %d\\n", minWindowLen("ADOBECODEBANC", "ABC"));',
   'int h[] = {2, 1, 5, 6, 2, 3};\nprintf("Case: heights=[2,1,5,6,2,3]\\nOutput: %d\\n", largestRect(h, 6));',
-  'printf("Case: begin=\\"hit\\", end=\\"cog\\"\\nOutput: %d\\n", ladderLength(6));',
-  'int nums[] = {1, 3, -1, -3, 5, 3, 6, 7};\nprintf("Case: nums=[1..7], k=3\\nOutput: %d\\n", maxWindow(nums, 8, 3));',
+  'const char* dict[] = {"hot", "dot", "dog", "lot", "log", "cog"};\nprintf("Case: begin=\\"hit\\", end=\\"cog\\"\\nOutput: %d\\n", ladderLength("hit", "cog", dict, 6));',
+  'int nums[] = {1, 3, -1, -3, 5, 3, 6, 7}, out[6];\nmaxWindow(nums, 8, 3, out);\nprintf("Case: nums=[1,3,-1,-3,5,3,6,7], k=3\\nOutput: [%d,%d,%d,%d,%d,%d]\\n", out[0], out[1], out[2], out[3], out[4], out[5]);',
   'int nums[] = {1, 2, 3};\nprintf("Case: stream=[1,2,3]\\nOutput: %.1f\\n", medianStream(nums, 3));',
 ];
 
@@ -123,7 +123,7 @@ const CPP_DRIVERS: string[] = [
   'cout << "Case: s=\\"()[]{}\\"\\nOutput: " << (Solution().isValid("()[]{}") ? "true" : "false") << "\\n";',
   'cout << "Case: n=5\\nOutput: " << Solution().climbStairs(5) << "\\n";',
   'vector<int> p = {7, 1, 5, 3, 6, 4};\ncout << "Case: prices=[7,1,5,3,6,4]\\nOutput: " << Solution().maxProfit(p) << "\\n";',
-  'cout << "Case: s=player_tag\\nOutput: " << (Solution().isPalinStr() ? "true" : "false") << "\\n";',
+  'cout << "Case: s=\\"racecar\\"\\nOutput: " << (Solution().isPalinStr("racecar") ? "true" : "false") << "\\n";',
   'vector<int> nums = {1, 2, 3, 1};\ncout << "Case: nums=[1,2,3,1]\\nOutput: " << (Solution().containsDuplicate(nums) ? "true" : "false") << "\\n";',
   'cout << "Case: s=\\"anagram\\", t=\\"nagaram\\"\\nOutput: " << (Solution().isAnagram("anagram", "nagaram") ? "true" : "false") << "\\n";',
   'vector<int> nums = {3, 0, 1};\ncout << "Case: nums=[3,0,1]\\nOutput: " << Solution().missingNumber(nums) << "\\n";',
@@ -147,7 +147,7 @@ const CPP_DRIVERS: string[] = [
   'vector<int> h = {2, 1, 5, 6, 2, 3};\ncout << "Case: heights=[2,1,5,6,2,3]\\nOutput: " << Solution().largestRectangleArea(h) << "\\n";',
   'vector<string> words = {"hot", "dot", "dog", "lot", "log", "cog"};\ncout << "Case: begin=\\"hit\\", end=\\"cog\\"\\nOutput: " << Solution().ladderLength("hit", "cog", words) << "\\n";',
   'vector<int> nums = {1, 3, -1, -3, 5, 3, 6, 7};\nauto res = Solution().maxSlidingWindow(nums, 3);\ncout << "Case: nums=[1..7], k=3\\nOutput: " << _fmtVec(res) << "\\n";',
-  'MedianFinder mf;\ncout << "Case: stream=[1,2,3]\\nOutput: " << mf.findMedian() << "\\n";',
+  'MedianFinder mf;\nfor (int x : {1, 2, 3}) mf.addNum(x);\ncout << "Case: stream=[1,2,3]\\nOutput: " << mf.findMedian() << "\\n";',
 ];
 
 const JAVA_DRIVERS: string[] = [
@@ -156,7 +156,7 @@ const JAVA_DRIVERS: string[] = [
   'System.out.println("Case: s=\\"()[]{}\\"");\nSystem.out.println("Output: " + new Solution().isValid("()[]{}"));',
   'System.out.println("Case: n=5");\nSystem.out.println("Output: " + new Solution().climbStairs(5));',
   'System.out.println("Case: prices=[7,1,5,3,6,4]");\nSystem.out.println("Output: " + new Solution().maxProfit(new int[]{7, 1, 5, 3, 6, 4}));',
-  'System.out.println("Case: s=player_tag");\nSystem.out.println("Output: " + new Solution().isPalinStr());',
+  'System.out.println("Case: s=\\"racecar\\"");\nSystem.out.println("Output: " + new Solution().isPalinStr("racecar"));',
   'System.out.println("Case: nums=[1,2,3,1]");\nSystem.out.println("Output: " + new Solution().containsDuplicate(new int[]{1, 2, 3, 1}));',
   'System.out.println("Case: s=\\"anagram\\", t=\\"nagaram\\"");\nSystem.out.println("Output: " + new Solution().isAnagram("anagram", "nagaram"));',
   'System.out.println("Case: nums=[3,0,1]");\nSystem.out.println("Output: " + new Solution().missingNumber(new int[]{3, 0, 1}));',
@@ -180,7 +180,7 @@ const JAVA_DRIVERS: string[] = [
   'System.out.println("Case: heights=[2,1,5,6,2,3]");\nSystem.out.println("Output: " + new Solution().largestRectangleArea(new int[]{2, 1, 5, 6, 2, 3}));',
   'System.out.println("Case: begin=\\"hit\\", end=\\"cog\\"");\nSystem.out.println("Output: " + new Solution().ladderLength("hit", "cog", List.of("hot", "dot", "dog", "lot", "log", "cog")));',
   'System.out.println("Case: nums=[1..7], k=3");\nSystem.out.println("Output: " + Arrays.toString(new Solution().maxSlidingWindow(new int[]{1, 3, -1, -3, 5, 3, 6, 7}, 3)));',
-  'MedianFinder mf = new MedianFinder();\nSystem.out.println("Case: stream=[1,2,3]");\nSystem.out.println("Output: " + mf.findMedian());',
+  'MedianFinder mf = new MedianFinder();\nfor (int x : new int[]{1, 2, 3}) mf.addNum(x);\nSystem.out.println("Case: stream=[1,2,3]");\nSystem.out.println("Output: " + mf.findMedian());',
 ];
 
 function wrapIndented(block: string, spaces: number): string {
@@ -350,6 +350,9 @@ function prepareCppLeetCode(
     '#include <algorithm>',
     '#include <numeric>',
     '#include <climits>',
+    '#include <tuple>',
+    '#include <cctype>',
+    '#include <functional>',
     'using namespace std;',
     '',
     'inline string _fmtVec(const vector<int>& v) {',

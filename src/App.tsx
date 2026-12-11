@@ -7,11 +7,14 @@ import { usePointerLight } from './hooks/usePointerLight';
 import { GameProvider } from './context/GameContext';
 import { TopHeader } from './components/TopHeader';
 import { ModeBar } from './components/ModeBar';
+import { MapRankBar } from './components/MapRankBar';
 import { CodeOutputPanel } from './components/CodeOutputPanel';
 import { CountdownBar } from './components/CountdownBar';
 import { CodingArena } from './components/CodingArena';
 import { ArenaCoachDock } from './components/ArenaCoachDock';
 import { PlayerGateModal } from './components/modals/PlayerGateModal';
+import { AccountProfileModal } from './components/modals/AccountProfileModal';
+import { SkillOnboardingModal } from './components/modals/SkillOnboardingModal';
 import { LevelMapModal } from './components/modals/LevelMapModal';
 import { QuestionBankModal } from './components/modals/QuestionBankModal';
 import { RankRivalsModal } from './components/modals/RankRivalsModal';
@@ -57,8 +60,11 @@ export default function App() {
             <CodingArena />
           </div>
 
-          <div className="lg:col-span-4 min-w-0">
-            <CodeOutputPanel />
+          <div className="lg:col-span-4 flex flex-col gap-4 sm:gap-5 min-w-0">
+            <MapRankBar />
+            <div className="flex-1 min-h-0">
+              <CodeOutputPanel />
+            </div>
           </div>
 
           <div className="lg:col-span-12">
@@ -67,6 +73,8 @@ export default function App() {
         </main>
 
         <PlayerGateModal />
+        <AccountProfileModal />
+        <SkillOnboardingModal />
         <LevelMapModal />
         <QuestionBankModal />
         <RankRivalsModal />

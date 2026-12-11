@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCampaignsForTrack, personalizeSnippet } from '../data/campaigns';
-import type { LanguageId, PracticeTrack, RunHistoryItem, TypingState } from '../types/game';
+import type {
+  LanguageId,
+  PracticeTrack,
+  RunHistoryItem,
+  TypingSkillLevel,
+  TypingState,
+} from '../types/game';
 import {
   calculateAccuracy,
   calculateCompletionBonus,
@@ -8,6 +14,7 @@ import {
   calculateLiveWpm,
   calculateStars,
   formatMistakeKeyLabel,
+  isTimerEnabledForTrack,
 } from '../utils/formulas';
 
 interface UseTypingEngineParams {
@@ -15,6 +22,7 @@ interface UseTypingEngineParams {
   initialLang?: LanguageId;
   initialLevelIndex?: number;
   playerCallsign?: string;
+  typingSkill?: TypingSkillLevel;
   playKeyHit: (streak: number) => void;
   playTypoBuzz: () => void;
   playVictoryArpeggio: () => void;
@@ -36,7 +44,7 @@ function createInitialTypingState(
   lang: LanguageId,
   levelIndex: number,
   playerCallsign?: string,
-  track: PracticeTrack = 'leetcode',
+  track: PracticeTrack = 'topics',
 ): TypingState {
   const levels = getCampaignsForTrack(track)[lang];
   const safeIndex = Math.max(0, Math.min(levels.length - 1, levelIndex));
@@ -70,10 +78,11 @@ function createInitialTypingState(
 }
 
 export function useTypingEngine({
-  initialTrack = 'leetcode',
+  initialTrack = 'topics',
   initialLang = 'python',
   initialLevelIndex = 0,
   playerCallsign,
+  typingSkill = 'intermediate',
   playKeyHit,
   playTypoBuzz,
   playVictoryArpeggio,
@@ -82,6 +91,9 @@ export function useTypingEngine({
 }: UseTypingEngineParams) {
   const playerCallsignRef = useRef<string | undefined>(playerCallsign);
   playerCallsignRef.current = playerCallsign;
+
+  const typingSkillRef = useRef<TypingSkillLevel>(typingSkill);
+  typingSkillRef.current = typingSkill;
 
   const [typingState, setTypingState] = useState<TypingState>(() =>
     createInitialTypingState(initialLang, initialLevelIndex, playerCallsign, initialTrack),
@@ -142,15 +154,39 @@ export function useTypingEngine({
     loadLevel(cur.lang, cur.levelIndex, undefined, cur.track);
   }, [loadLevel]);
 
-  // 60ms lazy countdown loop (active only after first keystroke)
+  // Clear timeout state if user switches to an untimed skill stage or track
   useEffect(() => {
-    if (typingState.startTimeMs === null || typingState.timedOut || typingState.completed) {
+    if (!isTimerEnabledForTrack(typingSkill, typingState.track) && typingState.timedOut) {
+      timeoutPlayedRef.current = false;
+      setTypingState((prev) => ({
+        ...prev,
+        timedOut: false,
+        timeRemainingSec: prev.timeLimitSec,
+      }));
+    }
+  }, [typingSkill, typingState.track, typingState.timedOut]);
+
+  // 60ms lazy countdown loop (active only when timer is enabled for skill stage + track)
+  useEffect(() => {
+    if (
+      !isTimerEnabledForTrack(typingSkill, typingState.track) ||
+      typingState.startTimeMs === null ||
+      typingState.timedOut ||
+      typingState.completed
+    ) {
       return;
     }
 
     const intervalId = window.setInterval(() => {
       const cur = stateRef.current;
-      if (cur.startTimeMs === null || cur.timedOut || cur.completed) return;
+      if (
+        !isTimerEnabledForTrack(typingSkillRef.current, cur.track) ||
+        cur.startTimeMs === null ||
+        cur.timedOut ||
+        cur.completed
+      ) {
+        return;
+      }
 
       const elapsed = Math.max(0, (Date.now() - cur.startTimeMs) / 1000);
       const remaining = Math.max(0, cur.timeLimitSec - elapsed);
@@ -176,7 +212,14 @@ export function useTypingEngine({
     }, 60);
 
     return () => window.clearInterval(intervalId);
-  }, [typingState.startTimeMs, typingState.timedOut, typingState.completed, playTimeoutAlarm]);
+  }, [
+    typingSkill,
+    typingState.track,
+    typingState.startTimeMs,
+    typingState.timedOut,
+    typingState.completed,
+    playTimeoutAlarm,
+  ]);
 
   useEffect(() => () => clearPendingTimers(), [clearPendingTimers]);
 
@@ -191,9 +234,12 @@ export function useTypingEngine({
         const nowMs = Date.now();
         const activeStartMs = cur.startTimeMs ?? nowMs;
         const elapsed = Math.max(0, (nowMs - activeStartMs) / 1000);
-        const remaining = Math.max(0, cur.timeLimitSec - elapsed);
+        const isTimedTrack = isTimerEnabledForTrack(typingSkillRef.current, cur.track);
+        const remaining = isTimedTrack
+          ? Math.max(0, cur.timeLimitSec - elapsed)
+          : cur.timeLimitSec;
 
-        if (remaining <= 0 && cur.startTimeMs !== null) {
+        if (isTimedTrack && remaining <= 0 && cur.startTimeMs !== null) {
           if (!timeoutPlayedRef.current) {
             timeoutPlayedRef.current = true;
             playTimeoutAlarm();
@@ -255,7 +301,7 @@ export function useTypingEngine({
             const finalWpm = calculateLiveWpm(nextCorrect, finalElapsed);
             const finalAcc = calculateAccuracy(nextTotal, cur.errors);
             const stars = calculateStars(finalAcc, finalWpm);
-            const bonusPts = calculateCompletionBonus(remaining);
+            const bonusPts = calculateCompletionBonus(isTimedTrack ? remaining : 0);
             const totalRoundPts = nextSessionPts + bonusPts;
 
             setLastCompletion({
