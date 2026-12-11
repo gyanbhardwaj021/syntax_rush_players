@@ -56,11 +56,11 @@ export function PlayerGateModal() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {isFirstVisitGate ? (
-              <div className="w-9 h-9 rounded-xl neu-raised-sm bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+              <div className="w-11 h-11 rounded-xl neu-raised-sm bg-[#111827] flex items-center justify-center shrink-0 overflow-hidden">
                 <img
-                  src="/assets/aistudio/Gemini_Generated_Image_b9d4g3b9d4g3b9d4_4f24ad96.png"
+                  src="/assets/aistudio/Gemini_Generated_Image_hv0rpuhv0rpuhv0r_4d7c347a.png"
                   alt="SYNTAX RUSH logo"
-                  className="w-full h-full object-contain rounded-[8px]"
+                  className="w-full h-full object-cover"
                 />
               </div>
             ) : isLocked ? (

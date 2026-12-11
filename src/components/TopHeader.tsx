@@ -1,5 +1,5 @@
 import {
-  Bot,
+  Layers,
   Map as MapIcon,
   Moon,
   ShieldCheck,
@@ -8,6 +8,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { TOTAL_BANK_QUESTIONS } from '../data/questionBank';
 import { useGame } from '../context/GameContext';
 import { countClearedLevels } from '../utils/formulas';
 
@@ -27,20 +28,20 @@ export function TopHeader() {
   return (
     <header className="neu-raised rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-wrap items-center justify-between gap-4">
       {/* Brand Zone */}
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl neu-raised-sm bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+      <div className="flex items-center gap-3.5 shrink-0">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl neu-raised-sm bg-[#111827] flex items-center justify-center shrink-0 overflow-hidden">
           <img
-            src="/assets/aistudio/Gemini_Generated_Image_b9d4g3b9d4g3b9d4_4f24ad96.png"
+            src="/assets/aistudio/Gemini_Generated_Image_hv0rpuhv0rpuhv0r_4d7c347a.png"
             alt="SYNTAX RUSH logo"
-            className="w-full h-full object-contain rounded-[10px]"
+            className="w-full h-full object-cover"
           />
         </div>
         <div className="min-w-0">
-          <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap">
+          <h1 className="font-display text-xl sm:text-2xl lg:text-[26px] font-bold tracking-tight leading-tight whitespace-nowrap">
             SYNTAX RUSH
           </h1>
           <p
-            className="text-xs whitespace-nowrap hidden sm:block"
+            className="text-xs sm:text-[13px] whitespace-nowrap hidden sm:block mt-0.5"
             style={{ color: 'var(--text-muted)' }}
           >
             Competitive Syntax Trainer for Rookie Devs
@@ -68,15 +69,6 @@ export function TopHeader() {
 
         <button
           type="button"
-          onClick={() => setActiveModal('coach')}
-          className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-        >
-          <Bot className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-          <span>AI Coach</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveModal('map')}
           className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
         >
@@ -84,6 +76,19 @@ export function TopHeader() {
           <span>Map</span>
           <span className="font-code tabular-nums" style={{ color: 'var(--text-muted)' }}>
             {clearedCount}/180
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveModal('bank')}
+          className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
+          title="Open Fresh LeetCode Question Bank"
+        >
+          <Layers className="w-4 h-4 shrink-0" style={{ color: 'var(--neon-green)' }} />
+          <span>Question Bank</span>
+          <span className="font-code tabular-nums" style={{ color: 'var(--text-muted)' }}>
+            {TOTAL_BANK_QUESTIONS}
           </span>
         </button>
 

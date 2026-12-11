@@ -10,6 +10,8 @@ export interface LanguageShortNote {
 export interface LanguageMeta {
   id: LanguageId;
   label: string;
+  extension: string;
+  fileName: string;
   shortNote: LanguageShortNote;
 }
 
@@ -17,6 +19,8 @@ export const LANGUAGE_LIST: LanguageMeta[] = [
   {
     id: 'python',
     label: 'Python',
+    extension: '.py',
+    fileName: 'main.py',
     shortNote: {
       summary:
         'Readable, high-level language widely used for automation, backend APIs, data science, and AI.',
@@ -31,6 +35,8 @@ export const LANGUAGE_LIST: LanguageMeta[] = [
   {
     id: 'c',
     label: 'C',
+    extension: '.c',
+    fileName: 'main.c',
     shortNote: {
       summary:
         'Fast systems programming language powering operating systems, embedded firmware, and compilers.',
@@ -45,6 +51,8 @@ export const LANGUAGE_LIST: LanguageMeta[] = [
   {
     id: 'cpp',
     label: 'C++',
+    extension: '.cpp',
+    fileName: 'main.cpp',
     shortNote: {
       summary:
         'High-performance compiled language combining C-level memory control with OOP, STL containers, and templates.',
@@ -59,6 +67,8 @@ export const LANGUAGE_LIST: LanguageMeta[] = [
   {
     id: 'java',
     label: 'Java',
+    extension: '.java',
+    fileName: 'Main.java',
     shortNote: {
       summary:
         'Object-oriented, strongly typed language used across enterprise backends, Android apps, and cloud services.',
@@ -73,6 +83,8 @@ export const LANGUAGE_LIST: LanguageMeta[] = [
   {
     id: 'javascript',
     label: 'JavaScript',
+    extension: '.js',
+    fileName: 'main.js',
     shortNote: {
       summary:
         'The core language of web browsers and Node.js servers for interactive UIs, DOM updates, and async APIs.',
@@ -87,6 +99,8 @@ export const LANGUAGE_LIST: LanguageMeta[] = [
   {
     id: 'htmlcss',
     label: 'HTML / CSS',
+    extension: '.html',
+    fileName: 'index.html',
     shortNote: {
       summary:
         'HTML structures webpage content with semantic tags while CSS controls layout, colors, spacing, and responsiveness.',

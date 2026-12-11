@@ -2,12 +2,25 @@ export type LanguageId = 'python' | 'javascript' | 'htmlcss' | 'c' | 'cpp' | 'ja
 
 export type DifficultyTier = 'Easy' | 'Moderate' | 'Hard';
 
+export type PracticeTrack = 'leetcode' | 'topics' | 'bank';
+
 export interface CampaignLevel {
   index: number;
   title: string;
+  prompt: string;
+  sampleCase: string;
   code: string;
   tier: DifficultyTier;
-  timeLimitSec: 35 | 33 | 30;
+  timeLimitSec: 45 | 40 | 35;
+}
+
+export interface QuestionBankEntry extends CampaignLevel {
+  id: string;
+  lcNumber: string;
+  category: string;
+  driverCode: string;
+  concept: string;
+  syntaxRule: string;
 }
 
 export interface TopicKnowledgeEntry {
@@ -39,10 +52,12 @@ export interface PlayerProgress {
   bestStreak: number;
   unlocked: Record<LanguageId, number>;
   stars: Record<LanguageId, number[]>;
+  bankStars?: Record<string, number>;
   runHistory: RunHistoryItem[];
 }
 
 export interface TypingState {
+  track: PracticeTrack;
   lang: LanguageId;
   levelIndex: number;
   targetCode: string;

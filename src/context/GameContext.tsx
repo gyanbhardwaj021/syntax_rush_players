@@ -3,8 +3,10 @@ import type {
   LanguageId,
   PlayerLeaderboardEntry,
   PlayerProgress,
+  PracticeTrack,
   RunHistoryItem,
 } from '../types/game';
+import { QUESTION_BANK } from '../data/questionBank';
 import { calculateRankRp, countClearedLevels, countTotalStars } from '../utils/formulas';
 import { hashSecret, normalizeCallsign, toUsernameKey, verifySecret } from '../utils/security';
 import { useArcadeSynth } from '../hooks/useArcadeSynth';
@@ -16,7 +18,7 @@ const ACCOUNTS_STORAGE_KEY = 'syntax_rush_accounts_v1';
 const ACTIVE_SESSION_KEY = 'syntax_rush_active_user_v1';
 const LEADERBOARD_CACHE_TTL_MS = 7 * 60 * 1000; // 7 minutes
 
-export type ModalId = null | 'gate' | 'map' | 'rivals' | 'supabase' | 'coach' | 'notes';
+export type ModalId = null | 'gate' | 'map' | 'bank' | 'rivals' | 'supabase' | 'coach' | 'notes';
 
 function createBlankProgress(callsign: string, passwordHash = ''): PlayerProgress {
   return {
@@ -37,6 +39,7 @@ function createBlankProgress(callsign: string, passwordHash = ''): PlayerProgres
       cpp: Array(30).fill(0),
       java: Array(30).fill(0),
     },
+    bankStars: {},
     runHistory: [],
   };
 }
@@ -61,6 +64,8 @@ function normalizeProgress(raw: PlayerProgress): PlayerProgress {
       cpp: ensureStars(raw.stars?.cpp),
       java: ensureStars(raw.stars?.java),
     },
+    bankStars:
+      raw.bankStars && typeof raw.bankStars === 'object' ? { ...raw.bankStars } : {},
     runHistory: Array.isArray(raw.runHistory) ? raw.runHistory.slice(0, 25) : [],
   };
 }
@@ -130,7 +135,7 @@ interface GameContextValue {
   liveAccuracy: number;
   lastCompletion: ReturnType<typeof useTypingEngine>['lastCompletion'];
   selectLanguage: (lang: LanguageId) => void;
-  selectLevel: (lang: LanguageId, levelIndex: number) => void;
+  selectLevel: (lang: LanguageId, levelIndex: number, trackOverride?: PracticeTrack) => void;
   retryLevel: () => void;
   feedChars: (chars: string) => void;
   handleKeyDown: (key: string, preventDefault?: () => void) => void;
@@ -228,6 +233,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const handleCompleteRound = useCallback(
     (result: {
+      track: PracticeTrack;
       lang: LanguageId;
       levelIndex: number;
       stars: 1 | 2 | 3;
@@ -238,17 +244,30 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       runItem: RunHistoryItem;
     }) => {
       setProgress((prev) => {
+        const isBank = result.track === 'bank';
         const prevStars = prev.stars[result.lang] || Array(30).fill(0);
         const nextLangStars = [...prevStars];
-        nextLangStars[result.levelIndex] = Math.max(
-          nextLangStars[result.levelIndex] || 0,
-          result.stars,
-        );
+        if (!isBank) {
+          nextLangStars[result.levelIndex] = Math.max(
+            nextLangStars[result.levelIndex] || 0,
+            result.stars,
+          );
+        }
 
-        const nextUnlockedVal = Math.min(
-          29,
-          Math.max(prev.unlocked[result.lang] || 0, result.levelIndex + 1),
-        );
+        const nextUnlockedVal = isBank
+          ? prev.unlocked[result.lang] || 0
+          : Math.min(29, Math.max(prev.unlocked[result.lang] || 0, result.levelIndex + 1));
+
+        const nextBankStars = { ...(prev.bankStars || {}) };
+        if (isBank) {
+          const bankItem = QUESTION_BANK[result.lang]?.[result.levelIndex];
+          if (bankItem) {
+            nextBankStars[bankItem.id] = Math.max(
+              nextBankStars[bankItem.id] || 0,
+              result.stars,
+            );
+          }
+        }
 
         const nextHistory = [result.runItem, ...(prev.runHistory || [])].slice(0, 25);
         const nextBestAcc =
@@ -270,6 +289,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
             ...prev.stars,
             [result.lang]: nextLangStars,
           },
+          bankStars: nextBankStars,
           runHistory: nextHistory,
         };
 
@@ -305,15 +325,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const selectLanguage = useCallback(
     (lang: LanguageId) => {
+      if (engine.typingState.track === 'bank') {
+        engine.loadLevel(lang, 0, undefined, 'bank');
+        return;
+      }
       const targetIndex = Math.min(29, progress.unlocked[lang] || 0);
-      engine.loadLevel(lang, targetIndex);
+      engine.loadLevel(lang, targetIndex, undefined, engine.typingState.track);
     },
     [engine, progress.unlocked],
   );
 
   const selectLevel = useCallback(
-    (lang: LanguageId, levelIndex: number) => {
-      engine.loadLevel(lang, levelIndex);
+    (lang: LanguageId, levelIndex: number, trackOverride?: PracticeTrack) => {
+      engine.loadLevel(lang, levelIndex, undefined, trackOverride);
     },
     [engine],
   );

@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Award, CornerDownLeft, Keyboard, RotateCcw, Star } from 'lucide-react';
+import { Award, ChevronDown, CornerDownLeft, RotateCcw, Star } from 'lucide-react';
+import { getCampaignsForTrack } from '../data/campaigns';
+import { LANGUAGE_LIST } from '../data/languageMeta';
 import { useGame } from '../context/GameContext';
+import type { DifficultyTier, LanguageId } from '../types/game';
+
+const TIER_OPTIONS: Array<{ tier: DifficultyTier; startIndex: number; color: string }> = [
+  { tier: 'Easy', startIndex: 0, color: 'var(--neon-green)' },
+  { tier: 'Moderate', startIndex: 10, color: 'var(--amber-warn)' },
+  { tier: 'Hard', startIndex: 20, color: 'var(--laser-pink)' },
+];
 
 export function CodingArena() {
   const {
@@ -8,6 +17,8 @@ export function CodingArena() {
     lastCompletion,
     activeModal,
     isLocked,
+    selectLanguage,
+    selectLevel,
     feedChars,
     handleKeyDown,
     retryLevel,
@@ -16,7 +27,23 @@ export function CodingArena() {
   const desktopTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const [mobileBuffer, setMobileBuffer] = useState('');
-  const [isFocused, setIsFocused] = useState(false);
+
+  const { track, lang, levelIndex } = typingState;
+  const currentLevel = getCampaignsForTrack(track)[lang][levelIndex];
+  const tierColor =
+    currentLevel.tier === 'Hard'
+      ? 'var(--laser-pink)'
+      : currentLevel.tier === 'Moderate'
+        ? 'var(--amber-warn)'
+        : 'var(--neon-green)';
+
+  const handleTierChange = (nextTier: DifficultyTier) => {
+    const levels = getCampaignsForTrack(track)[lang];
+    const match = levels.find((lvl) => lvl.tier === nextTier);
+    if (match) {
+      selectLevel(lang, match.index, track);
+    }
+  };
 
   const focusInput = () => {
     if (activeModal || isLocked) return;
@@ -66,16 +93,68 @@ export function CodingArena() {
       onClick={focusInput}
       className="neu-raised rounded-2xl p-4 sm:p-5 relative cursor-text select-none flex-1 flex flex-col"
     >
-      {/* Arena Header */}
-      <div className="flex items-center justify-between gap-4 mb-3">
-        <div className="flex items-center gap-2 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-          <Keyboard className="w-4 h-4" style={{ color: 'var(--accent-primary)' }} />
-          <span>
-            {isFocused
-              ? 'Keyboard locked in · Auto-advances to next line · Tab inserts 2 spaces'
-              : 'Click arena and start typing to trigger countdown'}
-          </span>
+      {/* Arena Header: Language & Difficulty Dropdowns */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div
+          className="flex flex-wrap items-center gap-2.5"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          {/* Language Dropdown */}
+          <div className="relative flex items-center">
+            <select
+              aria-label="Select programming language"
+              title="Select programming language"
+              value={lang}
+              onChange={(e) => selectLanguage(e.target.value as LanguageId)}
+              className="neu-keycap appearance-none rounded-xl pl-3.5 pr-9 py-1.5 text-xs sm:text-sm font-semibold cursor-pointer min-h-[38px] min-w-[126px]"
+              style={{ color: 'var(--accent-primary)' }}
+            >
+              {LANGUAGE_LIST.map((opt) => (
+                <option
+                  key={opt.id}
+                  value={opt.id}
+                  style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+                >
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="w-4 h-4 pointer-events-none absolute right-3"
+              style={{ color: 'var(--accent-primary)' }}
+              aria-hidden="true"
+            />
+          </div>
+
+          {/* Difficulty Dropdown (Easy / Moderate / Hard) */}
+          <div className="relative flex items-center">
+            <select
+              aria-label="Select difficulty tier"
+              title="Select difficulty tier (Easy, Moderate, Hard)"
+              value={currentLevel.tier}
+              onChange={(e) => handleTierChange(e.target.value as DifficultyTier)}
+              className="neu-keycap appearance-none rounded-xl pl-3.5 pr-9 py-1.5 text-xs sm:text-sm font-semibold cursor-pointer min-h-[38px] min-w-[120px]"
+              style={{ color: tierColor }}
+            >
+              {TIER_OPTIONS.map((opt) => (
+                <option
+                  key={opt.tier}
+                  value={opt.tier}
+                  style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+                >
+                  {opt.tier}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="w-4 h-4 pointer-events-none absolute right-3"
+              style={{ color: tierColor }}
+              aria-hidden="true"
+            />
+          </div>
         </div>
+
         <span
           className="font-code text-xs tabular-nums whitespace-nowrap"
           style={{ color: 'var(--text-muted)' }}
@@ -91,8 +170,6 @@ export function CodingArena() {
         value=""
         onChange={() => {}}
         onKeyDown={handleDesktopKeyDown}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
         autoCapitalize="off"
         autoComplete="off"
         autoCorrect="off"
@@ -214,8 +291,6 @@ export function CodingArena() {
           value={mobileBuffer}
           onChange={handleMobileInputChange}
           onKeyDown={handleMobileKeyDown}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
           placeholder="Tap here to type on mobile keyboard..."
           aria-label="Mobile code typing input"
           autoCapitalize="off"

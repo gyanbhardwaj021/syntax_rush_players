@@ -55,9 +55,9 @@ const PRESET_QUESTIONS: PresetQuestion[] = [
   },
   {
     category: 'speed',
-    label: 'Beat 30s Hard Timer Panic',
+    label: 'Beat 35s Hard Timer Panic',
     prompt:
-      'I panic and make typos when the 30s Hard countdown turns red. How should I pace my eyes and fingers?',
+      'I panic and make typos when the 35s Hard countdown turns red. How should I pace my eyes and fingers?',
   },
   {
     category: 'speed',

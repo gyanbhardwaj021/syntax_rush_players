@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CAMPAIGNS, personalizeSnippet } from '../data/campaigns';
-import type { LanguageId, RunHistoryItem, TypingState } from '../types/game';
+import { getCampaignsForTrack, personalizeSnippet } from '../data/campaigns';
+import type { LanguageId, PracticeTrack, RunHistoryItem, TypingState } from '../types/game';
 import {
   calculateAccuracy,
   calculateCompletionBonus,
@@ -11,6 +11,7 @@ import {
 } from '../utils/formulas';
 
 interface UseTypingEngineParams {
+  initialTrack?: PracticeTrack;
   initialLang?: LanguageId;
   initialLevelIndex?: number;
   playerCallsign?: string;
@@ -19,6 +20,7 @@ interface UseTypingEngineParams {
   playVictoryArpeggio: () => void;
   playTimeoutAlarm: () => void;
   onCompleteRound: (result: {
+    track: PracticeTrack;
     lang: LanguageId;
     levelIndex: number;
     stars: 1 | 2 | 3;
@@ -34,15 +36,18 @@ function createInitialTypingState(
   lang: LanguageId,
   levelIndex: number,
   playerCallsign?: string,
+  track: PracticeTrack = 'leetcode',
 ): TypingState {
-  const safeIndex = Math.max(0, Math.min(29, levelIndex));
-  const level = CAMPAIGNS[lang][safeIndex];
+  const levels = getCampaignsForTrack(track)[lang];
+  const safeIndex = Math.max(0, Math.min(levels.length - 1, levelIndex));
+  const level = levels[safeIndex];
   const targetCode = personalizeSnippet(level.code, playerCallsign);
   let initialCharIndex = 0;
   while (initialCharIndex < targetCode.length && targetCode[initialCharIndex] === '\n') {
     initialCharIndex += 1;
   }
   return {
+    track,
     lang,
     levelIndex: safeIndex,
     targetCode,
@@ -65,6 +70,7 @@ function createInitialTypingState(
 }
 
 export function useTypingEngine({
+  initialTrack = 'leetcode',
   initialLang = 'python',
   initialLevelIndex = 0,
   playerCallsign,
@@ -78,7 +84,7 @@ export function useTypingEngine({
   playerCallsignRef.current = playerCallsign;
 
   const [typingState, setTypingState] = useState<TypingState>(() =>
-    createInitialTypingState(initialLang, initialLevelIndex, playerCallsign),
+    createInitialTypingState(initialLang, initialLevelIndex, playerCallsign, initialTrack),
   );
   const [sessionPoints, setSessionPoints] = useState(0);
   const [lastCompletion, setLastCompletion] = useState<{
@@ -111,11 +117,17 @@ export function useTypingEngine({
   }, []);
 
   const loadLevel = useCallback(
-    (lang: LanguageId, levelIndex: number, callsignOverride?: string) => {
+    (
+      lang: LanguageId,
+      levelIndex: number,
+      callsignOverride?: string,
+      trackOverride?: PracticeTrack,
+    ) => {
       clearPendingTimers();
       timeoutPlayedRef.current = false;
       const activeCallsign = callsignOverride ?? playerCallsignRef.current;
-      const next = createInitialTypingState(lang, levelIndex, activeCallsign);
+      const activeTrack = trackOverride ?? stateRef.current.track;
+      const next = createInitialTypingState(lang, levelIndex, activeCallsign, activeTrack);
       stateRef.current = next;
       sessionPointsRef.current = 0;
       setTypingState(next);
@@ -127,7 +139,7 @@ export function useTypingEngine({
 
   const retryLevel = useCallback(() => {
     const cur = stateRef.current;
-    loadLevel(cur.lang, cur.levelIndex);
+    loadLevel(cur.lang, cur.levelIndex, undefined, cur.track);
   }, [loadLevel]);
 
   // 60ms lazy countdown loop (active only after first keystroke)
@@ -276,6 +288,7 @@ export function useTypingEngine({
             };
 
             onCompleteRound({
+              track: cur.track,
               lang: cur.lang,
               levelIndex: cur.levelIndex,
               stars,
@@ -286,11 +299,13 @@ export function useTypingEngine({
               runItem,
             });
 
-            if (cur.levelIndex < 29) {
+            const maxIndex = getCampaignsForTrack(cur.track)[cur.lang].length - 1;
+            if (cur.levelIndex < maxIndex) {
               const targetLang = cur.lang;
+              const targetTrack = cur.track;
               const nextIdx = cur.levelIndex + 1;
               advanceTimerRef.current = window.setTimeout(() => {
-                loadLevel(targetLang, nextIdx);
+                loadLevel(targetLang, nextIdx, undefined, targetTrack);
               }, 950);
             }
           } else {

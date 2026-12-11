@@ -7,12 +7,13 @@ import { usePointerLight } from './hooks/usePointerLight';
 import { GameProvider } from './context/GameContext';
 import { TopHeader } from './components/TopHeader';
 import { ModeBar } from './components/ModeBar';
-import { HudGrid } from './components/HudGrid';
+import { CodeOutputPanel } from './components/CodeOutputPanel';
 import { CountdownBar } from './components/CountdownBar';
 import { CodingArena } from './components/CodingArena';
 import { ArenaCoachDock } from './components/ArenaCoachDock';
 import { PlayerGateModal } from './components/modals/PlayerGateModal';
 import { LevelMapModal } from './components/modals/LevelMapModal';
+import { QuestionBankModal } from './components/modals/QuestionBankModal';
 import { RankRivalsModal } from './components/modals/RankRivalsModal';
 import { SupabaseModal } from './components/modals/SupabaseModal';
 import { AiCoachModal } from './components/modals/AiCoachModal';
@@ -57,7 +58,7 @@ export default function App() {
           </div>
 
           <div className="lg:col-span-4 min-w-0">
-            <HudGrid />
+            <CodeOutputPanel />
           </div>
 
           <div className="lg:col-span-12">
@@ -67,6 +68,7 @@ export default function App() {
 
         <PlayerGateModal />
         <LevelMapModal />
+        <QuestionBankModal />
         <RankRivalsModal />
         <SupabaseModal />
         <AiCoachModal />

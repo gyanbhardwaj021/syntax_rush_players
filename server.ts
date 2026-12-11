@@ -315,6 +315,241 @@ async function startServer() {
     }
   });
 
+  const isSandboxInfraError = (text: string) =>
+    /catatonit|failed to exec pid1|unknown compiler|compiler .* not found|oci runtime error|crun:|resource temporarily unavailable|unable to start|fork:\s*retry/i.test(
+      text,
+    );
+
+  const WANDBOX_LANG_MAP: Record<
+    string,
+    { languageName: string; judge0Id: number; judge0Label: string; compilers: Array<{ id: string; label: string }> }
+  > = {
+    python: {
+      languageName: 'Python',
+      judge0Id: 100,
+      judge0Label: 'Judge0 Python 3.12 (main.py)',
+      compilers: [
+        { id: 'cpython-3.13.18', label: 'Wandbox Python 3.13' },
+        { id: 'cpython-3.12.16', label: 'Wandbox Python 3.12' },
+        { id: 'cpython-3.14.10', label: 'Wandbox Python 3.14' },
+        { id: 'cpython-3.11.18', label: 'Wandbox Python 3.11' },
+      ],
+    },
+    c: {
+      languageName: 'C',
+      judge0Id: 103,
+      judge0Label: 'Judge0 GCC 14 (main.c)',
+      compilers: [
+        { id: 'gcc-13.2.0-c', label: 'Wandbox GCC 13 (C)' },
+        { id: 'gcc-12.3.0-c', label: 'Wandbox GCC 12 (C)' },
+        { id: 'clang-17.0.1-c', label: 'Wandbox Clang 17 (C)' },
+      ],
+    },
+    cpp: {
+      languageName: 'C++',
+      judge0Id: 105,
+      judge0Label: 'Judge0 GCC 14 (main.cpp)',
+      compilers: [
+        { id: 'gcc-13.2.0', label: 'Wandbox GCC 13 (C++)' },
+        { id: 'gcc-12.3.0', label: 'Wandbox GCC 12 (C++)' },
+        { id: 'clang-17.0.1', label: 'Wandbox Clang 17 (C++)' },
+      ],
+    },
+    java: {
+      languageName: 'Java',
+      judge0Id: 91,
+      judge0Label: 'Judge0 OpenJDK 17 (Main.java)',
+      compilers: [
+        { id: 'openjdk-jdk-21+35', label: 'Wandbox OpenJDK 21' },
+        { id: 'openjdk-jdk-22+36', label: 'Wandbox OpenJDK 22' },
+      ],
+    },
+  };
+
+  async function runOnJudge0(
+    lang: string,
+    preparedCode: string,
+    stdin: string,
+    startedAt: number,
+  ) {
+    const config = WANDBOX_LANG_MAP[lang];
+    try {
+      const jRes = await fetch(
+        'https://ce.judge0.com/submissions?base64_encoded=false&wait=true',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            language_id: config.judge0Id,
+            source_code: preparedCode,
+            stdin,
+          }),
+          signal: AbortSignal.timeout(14000),
+        },
+      );
+      if (!jRes.ok) return null;
+
+      const data = await safeJsonResponse<{
+        stdout?: string | null;
+        stderr?: string | null;
+        compile_output?: string | null;
+        message?: string | null;
+        status?: { id?: number; description?: string };
+      }>(jRes);
+      if (!data) return null;
+
+      const statusId = data.status?.id ?? 0;
+      const stderrParts = [data.compile_output, data.stderr, data.message]
+        .filter(Boolean)
+        .map((s) => String(s).trim());
+      if (statusId > 3 && stderrParts.length === 0 && data.status?.description) {
+        stderrParts.push(data.status.description);
+      }
+
+      const stderr = stderrParts.join('\n').trim();
+      const stdout = (data.stdout || '').toString();
+      const exitCode = statusId === 3 ? 0 : statusId === 5 ? 124 : 1;
+
+      return {
+        stdout,
+        stderr,
+        exitCode,
+        durationMs: Date.now() - startedAt,
+        runtime: config.judge0Label,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function runOnWandbox(
+    lang: string,
+    code: string,
+    stdin: string,
+    startedAt: number,
+  ) {
+    const config = WANDBOX_LANG_MAP[lang];
+    const wandboxCode =
+      lang === 'java'
+        ? code.replace(/\bpublic\s+(?=(?:class|interface|enum|record)\s+)/g, '')
+        : code;
+    const judge0Code =
+      lang === 'java'
+        ? code.replace(/\bpublic\s+(?=(?:class|interface|enum|record)\s+(?!Main\b))/g, '')
+        : code;
+
+    const candidates = [...config.compilers];
+    const tried = new Set<string>();
+    let lastInfraError = 'Unable to reach remote compiler sandbox.';
+    let rateLimited = false;
+
+    const tryCompiler = async (compilerId: string, label: string, allowRateRetry = true) => {
+      tried.add(compilerId);
+      try {
+        const wbRes = await fetch('https://wandbox.org/api/compile.json', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            compiler: compilerId,
+            code: wandboxCode,
+            stdin,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+
+        if (wbRes.status === 429) {
+          if (allowRateRetry) {
+            await new Promise((r) => setTimeout(r, 1200));
+            return tryCompiler(compilerId, label, false);
+          }
+          rateLimited = true;
+          lastInfraError = 'Remote compiler sandbox is temporarily busy (rate limit). Please retry in a few seconds.';
+          return null;
+        }
+
+        if (!wbRes.ok) {
+          lastInfraError = `Compiler sandbox returned HTTP ${wbRes.status}.`;
+          return null;
+        }
+
+        const data = await safeJsonResponse<{
+          status?: string;
+          compiler_error?: string;
+          program_output?: string;
+          program_error?: string;
+        }>(wbRes);
+
+        if (!data) {
+          lastInfraError = 'Compiler sandbox returned a non-JSON response.';
+          return null;
+        }
+
+        const stderr = [data.compiler_error, data.program_error].filter(Boolean).join('\n').trim();
+        if (stderr && isSandboxInfraError(stderr)) {
+          lastInfraError = stderr;
+          return null;
+        }
+
+        const stdout = (data.program_output || '').toString();
+        const exitCode = Number(data.status ?? (stderr ? 1 : 0));
+
+        return {
+          stdout,
+          stderr,
+          exitCode: Number.isFinite(exitCode) ? exitCode : 0,
+          durationMs: Date.now() - startedAt,
+          runtime: label,
+        };
+      } catch (err) {
+        lastInfraError = err instanceof Error ? err.message : 'Remote compiler request failed.';
+        return null;
+      }
+    };
+
+    for (const candidate of candidates) {
+      const result = await tryCompiler(candidate.id, candidate.label);
+      if (result) return { ok: true as const, result };
+      if (rateLimited) break;
+    }
+
+    // Fallback to Judge0 CE if Wandbox is rate-limited or hits container startup errors
+    const judge0Result = await runOnJudge0(lang, judge0Code, stdin, startedAt);
+    if (judge0Result) return { ok: true as const, result: judge0Result };
+
+    // Dynamic fallback via Wandbox list.json in case pinned compiler IDs rotated
+    if (!rateLimited) {
+      try {
+        const listRes = await fetch('https://wandbox.org/api/list.json', {
+          signal: AbortSignal.timeout(8000),
+        });
+        if (listRes.ok) {
+          const list = await safeJsonResponse<Array<{ name?: string; language?: string }>>(listRes);
+          const dynamicIds = (list || [])
+            .filter(
+              (item) =>
+                item.language === config.languageName &&
+                item.name &&
+                !tried.has(item.name) &&
+                !/head/i.test(item.name) &&
+                !/2\.7/i.test(item.name),
+            )
+            .map((item) => item.name as string)
+            .slice(0, 3);
+
+          for (const id of dynamicIds) {
+            const result = await tryCompiler(id, `Wandbox (${id})`);
+            if (result) return { ok: true as const, result };
+            if (rateLimited) break;
+          }
+        }
+      } catch {
+        // Ignore discovery errors and return last infra error below
+      }
+    }
+
+    return { ok: false as const, error: lastInfraError };
+  }
+
   app.post('/api/run', async (req, res) => {
     const body = (req.body || {}) as {
       lang?: string;
@@ -341,58 +576,58 @@ async function startServer() {
 
     const startedAt = Date.now();
 
-    if (lang === 'python' || lang === 'c' || lang === 'cpp') {
-      let tempDir = '';
-      try {
-        tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sr-compile-'));
+    let tempDir = '';
+    try {
+      tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sr-compile-'));
 
-        if (lang === 'python') {
-          const filePath = path.join(tempDir, 'main.py');
-          await fs.promises.writeFile(filePath, code, 'utf8');
+      if (lang === 'python') {
+        const filePath = path.join(tempDir, 'main.py');
+        await fs.promises.writeFile(filePath, code, 'utf8');
 
-          const runChild = await new Promise<{
-            stdout: string;
-            stderr: string;
-            exitCode: number;
-          }>((resolve, reject) => {
-            const child = execFile(
-              'python3',
-              ['-I', filePath],
-              { cwd: tempDir, timeout: 4000, maxBuffer: 65536 },
-              (err, stdout, stderr) => {
-                if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
-                  reject(err);
-                  return;
-                }
-                const exitCode =
-                  err && typeof (err as { code?: unknown }).code === 'number'
-                    ? ((err as { code: number }).code ?? 1)
-                    : err
-                      ? 1
-                      : 0;
-                resolve({
-                  stdout: stdout || '',
-                  stderr: stderr || (err && !stderr ? err.message : ''),
-                  exitCode,
-                });
-              },
-            );
-            if (stdin) {
-              child.stdin?.write(stdin);
-            }
-            child.stdin?.end();
-          });
+        const runChild = await new Promise<{
+          stdout: string;
+          stderr: string;
+          exitCode: number;
+        }>((resolve, reject) => {
+          const child = execFile(
+            'python3',
+            ['-I', filePath],
+            { cwd: tempDir, timeout: 4000, maxBuffer: 65536 },
+            (err, stdout, stderr) => {
+              if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
+                reject(err);
+                return;
+              }
+              const exitCode =
+                err && typeof (err as { code?: unknown }).code === 'number'
+                  ? ((err as { code: number }).code ?? 1)
+                  : err
+                    ? 1
+                    : 0;
+              resolve({
+                stdout: stdout || '',
+                stderr: stderr || (err && !stderr ? err.message : ''),
+                exitCode,
+              });
+            },
+          );
+          if (stdin) {
+            child.stdin?.write(stdin);
+          }
+          child.stdin?.end();
+        });
 
-          res.json({
-            stdout: runChild.stdout,
-            stderr: runChild.stderr,
-            exitCode: runChild.exitCode,
-            durationMs: Date.now() - startedAt,
-            runtime: 'Local Python 3',
-          });
-          return;
-        }
+        res.json({
+          stdout: runChild.stdout,
+          stderr: runChild.stderr,
+          exitCode: runChild.exitCode,
+          durationMs: Date.now() - startedAt,
+          runtime: 'Local Python 3 (main.py)',
+        });
+        return;
+      }
 
+      if (lang === 'c' || lang === 'cpp') {
         const isCpp = lang === 'cpp';
         const srcFile = path.join(tempDir, isCpp ? 'main.cpp' : 'main.c');
         const binFile = path.join(tempDir, 'main_bin');
@@ -419,7 +654,7 @@ async function startServer() {
             stderr: errObj.stderr || errObj.message || 'Compilation failed.',
             exitCode: 1,
             durationMs: Date.now() - startedAt,
-            runtime: isCpp ? 'Local G++' : 'Local GCC',
+            runtime: isCpp ? 'Local G++ (main.cpp)' : 'Local GCC (main.c)',
           });
           return;
         }
@@ -458,79 +693,101 @@ async function startServer() {
           stderr: runBin.stderr,
           exitCode: runBin.exitCode,
           durationMs: Date.now() - startedAt,
-          runtime: isCpp ? 'Local G++' : 'Local GCC',
+          runtime: isCpp ? 'Local G++ (main.cpp)' : 'Local GCC (main.c)',
         });
         return;
-      } catch (localErr) {
-        if ((localErr as NodeJS.ErrnoException).code !== 'ENOENT') {
-          res.status(500).json({
-            error: localErr instanceof Error ? localErr.message : 'Local execution failed.',
+      }
+
+      if (lang === 'java') {
+        const javaFile = path.join(tempDir, 'Main.java');
+        const localJavaCode = code.replace(
+          /\bpublic\s+(?=(?:class|interface|enum|record)\s+(?!Main\b))/g,
+          '',
+        );
+        await fs.promises.writeFile(javaFile, localJavaCode, 'utf8');
+
+        try {
+          await execFileAsync('javac', [javaFile], {
+            cwd: tempDir,
+            timeout: 8000,
+            maxBuffer: 65536,
+          });
+        } catch (compileErr) {
+          const errObj = compileErr as NodeJS.ErrnoException & { stderr?: string };
+          if (errObj.code === 'ENOENT') {
+            throw compileErr;
+          }
+          res.json({
+            stdout: '',
+            stderr: errObj.stderr || errObj.message || 'Java compilation failed.',
+            exitCode: 1,
+            durationMs: Date.now() - startedAt,
+            runtime: 'Local OpenJDK (Main.java)',
           });
           return;
         }
-      } finally {
-        if (tempDir) {
-          void fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
-        }
+
+        const runJava = await new Promise<{
+          stdout: string;
+          stderr: string;
+          exitCode: number;
+        }>((resolve, reject) => {
+          const child = execFile(
+            'java',
+            ['-cp', tempDir, 'Main'],
+            { cwd: tempDir, timeout: 5000, maxBuffer: 65536 },
+            (err, stdout, stderr) => {
+              if (err && (err as NodeJS.ErrnoException).code === 'ENOENT') {
+                reject(err);
+                return;
+              }
+              const exitCode =
+                err && typeof (err as { code?: unknown }).code === 'number'
+                  ? ((err as { code: number }).code ?? 1)
+                  : err
+                    ? 1
+                    : 0;
+              resolve({
+                stdout: stdout || '',
+                stderr: stderr || (err && !stderr ? err.message : ''),
+                exitCode,
+              });
+            },
+          );
+          if (stdin) {
+            child.stdin?.write(stdin);
+          }
+          child.stdin?.end();
+        });
+
+        res.json({
+          stdout: runJava.stdout,
+          stderr: runJava.stderr,
+          exitCode: runJava.exitCode,
+          durationMs: Date.now() - startedAt,
+          runtime: 'Local OpenJDK (Main.java)',
+        });
+        return;
+      }
+    } catch (localErr) {
+      if ((localErr as NodeJS.ErrnoException).code !== 'ENOENT') {
+        res.status(500).json({
+          error: localErr instanceof Error ? localErr.message : 'Local execution failed.',
+        });
+        return;
+      }
+    } finally {
+      if (tempDir) {
+        void fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => {});
       }
     }
 
-    const wandboxCompilers: Record<string, { compiler: string; label: string }> = {
-      python: { compiler: 'cpython-head', label: 'Wandbox Python' },
-      c: { compiler: 'gcc-head-c', label: 'Wandbox GCC (C)' },
-      cpp: { compiler: 'gcc-head', label: 'Wandbox GCC (C++)' },
-      java: { compiler: 'openjdk-jdk-22+36', label: 'Wandbox OpenJDK 22' },
-    };
-
-    const target = wandboxCompilers[lang];
-    const preparedCode =
-      lang === 'java' ? code.replace(/\bpublic\s+class\s+/g, 'class ') : code;
-
-    try {
-      const wbRes = await fetch('https://wandbox.org/api/compile.json', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          compiler: target.compiler,
-          code: preparedCode,
-          stdin,
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
-
-      if (!wbRes.ok) {
-        res.status(502).json({ error: `Compiler sandbox returned HTTP ${wbRes.status}.` });
-        return;
-      }
-
-      const data = await safeJsonResponse<{
-        status?: string;
-        compiler_error?: string;
-        program_output?: string;
-        program_error?: string;
-      }>(wbRes);
-
-      if (!data) {
-        res.status(502).json({ error: 'Compiler sandbox returned a non-JSON response.' });
-        return;
-      }
-
-      const stderr = [data.compiler_error, data.program_error].filter(Boolean).join('\n').trim();
-      const stdout = (data.program_output || '').toString();
-      const exitCode = Number(data.status ?? (stderr ? 1 : 0));
-
-      res.json({
-        stdout,
-        stderr,
-        exitCode: Number.isFinite(exitCode) ? exitCode : 0,
-        durationMs: Date.now() - startedAt,
-        runtime: target.label,
-      });
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Unable to reach remote compiler sandbox.',
-      });
+    const remote = await runOnWandbox(lang, code, stdin, startedAt);
+    if (remote.ok) {
+      res.json(remote.result);
+      return;
     }
+    res.status(502).json({ error: remote.error });
   });
 
   // Never let unknown /api/* requests fall through to HTML SPA routes

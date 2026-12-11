@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Play, Search, Sparkles, X } from 'lucide-react';
-import { CAMPAIGNS, personalizeSnippet } from '../../data/campaigns';
+import { getCampaignsForTrack, personalizeSnippet } from '../../data/campaigns';
 import { LANGUAGE_LIST, LANGUAGE_META_MAP } from '../../data/languageMeta';
-import { TOPIC_KNOWLEDGE } from '../../data/topicKnowledge';
+import { getKnowledgeForTrack } from '../../data/topicKnowledge';
 import { useGame } from '../../context/GameContext';
-import type { DifficultyTier } from '../../types/game';
+import type { DifficultyTier, PracticeTrack } from '../../types/game';
 
 type TierFilter = 'All' | DifficultyTier;
 
@@ -19,16 +19,26 @@ export function NotesModal() {
     selectLevel,
   } = useGame();
 
+  const [notesTrack, setNotesTrack] = useState<PracticeTrack>(typingState.track);
   const [tierFilter, setTierFilter] = useState<TierFilter>('All');
   const [query, setQuery] = useState('');
 
-  const langMeta = LANGUAGE_META_MAP[notesLang];
-  const levels = CAMPAIGNS[notesLang];
-  const knowledgeList = TOPIC_KNOWLEDGE[notesLang];
+  useEffect(() => {
+    if (activeModal === 'notes') {
+      setNotesTrack(typingState.track);
+    }
+  }, [activeModal, typingState.track]);
 
-  const isViewingActiveLang = notesLang === typingState.lang;
-  const activeTopicLevel = isViewingActiveLang ? levels[typingState.levelIndex] : null;
-  const activeTopicNote = isViewingActiveLang ? knowledgeList[typingState.levelIndex] : null;
+  const langMeta = LANGUAGE_META_MAP[notesLang];
+  const levels = getCampaignsForTrack(notesTrack)[notesLang];
+  const knowledgeList = getKnowledgeForTrack(notesTrack)[notesLang];
+
+  const isViewingActiveTrackAndLang =
+    notesTrack === typingState.track && notesLang === typingState.lang;
+  const activeTopicLevel = isViewingActiveTrackAndLang ? levels[typingState.levelIndex] : null;
+  const activeTopicNote = isViewingActiveTrackAndLang
+    ? knowledgeList[typingState.levelIndex]
+    : null;
 
   const filteredTopics = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -87,26 +97,64 @@ export function NotesModal() {
           </button>
         </div>
 
-        {/* Language Switcher Tabs */}
-        <div
-          className="flex flex-wrap items-center gap-2 shrink-0"
-          role="tablist"
-          aria-label="Select language short notes"
-        >
-          {LANGUAGE_LIST.map((tab) => (
+        {/* Language & Track Switcher Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="tablist"
+            aria-label="Select language short notes"
+          >
+            {LANGUAGE_LIST.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={notesLang === tab.id}
+                onClick={() => setNotesLang(tab.id)}
+                className={`neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                  notesLang === tab.id ? 'active-lang' : ''
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5" role="tablist" aria-label="Select notes track">
             <button
-              key={tab.id}
               type="button"
               role="tab"
-              aria-selected={notesLang === tab.id}
-              onClick={() => setNotesLang(tab.id)}
-              className={`neu-keycap rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer ${
-                notesLang === tab.id ? 'active-lang' : ''
+              aria-selected={notesTrack === 'leetcode'}
+              onClick={() => setNotesTrack('leetcode')}
+              className={`neu-keycap rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                notesTrack === 'leetcode' ? 'active-lang' : ''
               }`}
             >
-              {tab.label}
+              LeetCode
             </button>
-          ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={notesTrack === 'topics'}
+              onClick={() => setNotesTrack('topics')}
+              className={`neu-keycap rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                notesTrack === 'topics' ? 'active-lang' : ''
+              }`}
+            >
+              Topics
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={notesTrack === 'bank'}
+              onClick={() => setNotesTrack('bank')}
+              className={`neu-keycap rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
+                notesTrack === 'bank' ? 'active-lang' : ''
+              }`}
+            >
+              Q-Bank
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Content */}
@@ -121,7 +169,7 @@ export function NotesModal() {
                 {langMeta.label} — Full Language Short Note
               </h3>
               <span className="font-code text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                30 Topics · Easy / Moderate / Hard
+                {levels.length} {notesTrack === 'bank' ? 'Bank Problems' : 'Topics'} · Easy / Moderate / Hard
               </span>
             </div>
 
@@ -200,7 +248,7 @@ export function NotesModal() {
           <section aria-label={`${langMeta.label} topic short notes`} className="neu-inset rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-display text-sm font-bold">
-                All {langMeta.label} Topic Notes ({filteredTopics.length}/30)
+                All {langMeta.label} {notesTrack === 'bank' ? 'Bank Notes' : 'Topic Notes'} ({filteredTopics.length}/{levels.length})
               </h3>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -242,7 +290,7 @@ export function NotesModal() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {filteredTopics.map(({ lvl, note }) => {
                   const isCurrent =
-                    isViewingActiveLang && typingState.levelIndex === lvl.index;
+                    isViewingActiveTrackAndLang && typingState.levelIndex === lvl.index;
 
                   return (
                     <article
@@ -305,7 +353,7 @@ export function NotesModal() {
                           <button
                             type="button"
                             onClick={() => {
-                              selectLevel(notesLang, lvl.index);
+                              selectLevel(notesLang, lvl.index, notesTrack);
                               setActiveModal(null);
                             }}
                             className="neu-keycap rounded-lg px-2.5 py-1 text-[11px] font-bold flex items-center gap-1 cursor-pointer"

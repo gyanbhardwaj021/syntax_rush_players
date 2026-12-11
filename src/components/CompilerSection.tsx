@@ -94,7 +94,12 @@ export function CompilerSection() {
 
   const handleLoadCurrentLevel = () => {
     const targetLang = typingState.lang;
-    const prepared = prepareSnippetForCompiler(targetLang, typingState.targetCode);
+    const prepared = prepareSnippetForCompiler(
+      targetLang,
+      typingState.targetCode,
+      typingState.levelIndex,
+      typingState.track,
+    );
     setCompilerLang(targetLang);
     setBuffers((prev) => ({
       ...prev,
@@ -242,8 +247,8 @@ export function CompilerSection() {
         {/* Left: Code Editor & Optional Stdin */}
         <div className="flex flex-col gap-3 min-w-0">
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {activeMeta.label} Source
+            <span className="text-xs font-semibold font-code" style={{ color: 'var(--text-primary)' }}>
+              {activeMeta.fileName} <span style={{ color: 'var(--text-muted)' }}>({activeMeta.label})</span>
             </span>
             <div className="flex items-center gap-3">
               <span
