@@ -206,7 +206,6 @@ interface GameContextValue {
   resetProgress: () => void;
   loginAccount: (callsign: string, secret: string) => Promise<{ ok: boolean; error?: string }>;
   signUpAccount: (callsign: string, secret: string) => Promise<{ ok: boolean; error?: string }>;
-  completeOAuthLogin: () => Promise<{ ok: boolean; error?: string }>;
   enterGuestMode: () => void;
   logoutAndLock: () => void;
   supabase: ReturnType<typeof useSupabaseSync>;
@@ -245,7 +244,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     isConfigured: supabaseConfigured,
     config: supabaseConfig,
     upsertProfile: upsertSupabaseProfile,
-    fetchAccountByKey: fetchSupabaseAccountByKey,
     fetchAccountByCallsign: fetchSupabaseAccount,
     fetchLeaderboard: fetchSupabaseLeaderboard,
   } = supabase;
@@ -667,116 +665,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     [accounts, engine, fetchSupabaseAccount, supabaseConfigured, upsertSupabaseProfile],
   );
 
-  const completeOAuthLogin = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
-    try {
-      const statusRes = await fetch('/api/auth/status', { credentials: 'include' });
-      if (!statusRes.ok) {
-        return { ok: false, error: 'Unable to verify OAuth session.' };
-      }
-      const statusData = (await statusRes.json()) as {
-        connected?: boolean;
-        user?: {
-          provider: 'google' | 'github';
-          providerId: string;
-          callsign: string;
-          email: string;
-        } | null;
-      };
-      if (!statusData.connected || !statusData.user) {
-        return { ok: false, error: 'OAuth sign-in was not completed.' };
-      }
-
-      const oauthUser = statusData.user;
-      const oauthKey = `${oauthUser.provider}_${oauthUser.providerId}`
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]/g, '');
-
-      let found = accounts[oauthKey] || null;
-      let isNewAccount = false;
-
-      if (!found && supabaseConfigured) {
-        const cloudRow = await fetchSupabaseAccountByKey(oauthKey);
-        if (cloudRow) {
-          found =
-            cloudRow.progress_json && cloudRow.progress_json.callsign
-              ? normalizeProgress({
-                  ...cloudRow.progress_json,
-                  authProvider: oauthUser.provider,
-                  oauthKey,
-                  email: oauthUser.email || cloudRow.progress_json.email,
-                })
-              : {
-                  ...createBlankProgress(cloudRow.callsign, cloudRow.password_hash),
-                  authProvider: oauthUser.provider,
-                  oauthKey,
-                  email: oauthUser.email,
-                  totalScore: cloudRow.total_score,
-                  bestWpm: cloudRow.best_wpm,
-                  bestAccuracy: cloudRow.best_accuracy,
-                  bestStreak: cloudRow.best_streak,
-                };
-        }
-      }
-
-      if (!found) {
-        isNewAccount = true;
-        const safeCallsign = normalizeCallsign(oauthUser.callsign) || 'Coder';
-        found = {
-          ...createBlankProgress(safeCallsign, ''),
-          authProvider: oauthUser.provider,
-          oauthKey,
-          email: oauthUser.email,
-          soundEnabled: progress.soundEnabled,
-          crtEnabled: progress.crtEnabled,
-        };
-        if (supabaseConfigured) {
-          await upsertSupabaseProfile(found);
-        }
-      }
-
-      const nextAccounts = { ...accounts, [oauthKey]: found };
-      setAccounts(nextAccounts);
-      saveAccountsRegistry(nextAccounts);
-      window.localStorage.setItem(ACTIVE_SESSION_KEY, oauthKey);
-
-      setProgress(found);
-      setIsGuestSession(false);
-      setIsLocked(false);
-      setActiveModal(isNewAccount ? 'skill' : null);
-
-      const activeLang = isNewAccount ? 'python' : engine.typingState.lang;
-      const isFoundRookie = (found.typingSkill ?? 'intermediate') === 'rookie';
-      const activeTrack =
-        isNewAccount || (isFoundRookie && engine.typingState.track !== 'topics')
-          ? 'topics'
-          : engine.typingState.track;
-      const startIdx = isNewAccount
-        ? 0
-        : activeTrack === 'bank'
-          ? 0
-          : activeTrack === 'topics'
-            ? found.topicUnlocked?.[activeLang] || 0
-            : found.unlocked[activeLang] || 0;
-      engine.loadLevel(activeLang, startIdx, found.callsign, activeTrack);
-      setAuthRefreshSeq((n) => n + 1);
-
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : 'OAuth login failed.',
-      };
-    }
-  }, [
-    accounts,
-    engine,
-    fetchSupabaseAccountByKey,
-    progress.crtEnabled,
-    progress.soundEnabled,
-    supabaseConfigured,
-    upsertSupabaseProfile,
-  ]);
-
   const enterGuestMode = useCallback(() => {
     window.localStorage.removeItem(ACTIVE_SESSION_KEY);
     const guestProfile = createBlankProgress('Guest Rookie', '');
@@ -791,7 +679,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const logoutAndLock = useCallback(() => {
     window.localStorage.removeItem(ACTIVE_SESSION_KEY);
-    void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
     setProgress((prev) => {
       const guest = createBlankProgress('Guest Rookie', '');
       guest.soundEnabled = prev.soundEnabled;
@@ -997,7 +884,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     resetProgress,
     loginAccount,
     signUpAccount,
-    completeOAuthLogin,
     enterGuestMode,
     logoutAndLock,
     supabase,
