@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Layers, Play, Search, Star, X } from 'lucide-react';
+import { Layers, Lock, Play, Search, Star, X } from 'lucide-react';
 import { LANGUAGE_LIST, LANGUAGE_META_MAP } from '../../data/languageMeta';
 import { QUESTION_BANK, TOTAL_BANK_QUESTIONS } from '../../data/questionBank';
 import { useGame } from '../../context/GameContext';
@@ -8,7 +8,8 @@ import type { DifficultyTier, LanguageId } from '../../types/game';
 type TierFilter = 'All' | DifficultyTier;
 
 export function QuestionBankModal() {
-  const { activeModal, setActiveModal, progress, typingState, selectLevel } = useGame();
+  const { activeModal, setActiveModal, progress, typingState, isLeetcodeLocked, selectLevel } =
+    useGame();
 
   const [viewLang, setViewLang] = useState<LanguageId>(typingState.lang);
   const [tierFilter, setTierFilter] = useState<TierFilter>('All');
@@ -203,7 +204,7 @@ export function QuestionBankModal() {
                           className="font-code text-xs font-semibold whitespace-nowrap shrink-0 tabular-nums"
                           style={{ color: tierColor }}
                         >
-                          {item.tier} · {item.timeLimitSec}s
+                          {item.tier} · Untimed
                         </span>
                       </div>
 
@@ -258,16 +259,34 @@ export function QuestionBankModal() {
                       <button
                         type="button"
                         onClick={() => {
+                          if (isLeetcodeLocked) {
+                            setActiveModal('profile');
+                            return;
+                          }
                           selectLevel(viewLang, item.index, 'bank');
                           setActiveModal(null);
                         }}
                         className="neu-keycap rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]"
                         style={{
-                          color: isActive ? 'var(--accent-primary)' : 'var(--neon-green)',
+                          color: isLeetcodeLocked
+                            ? 'var(--amber-warn)'
+                            : isActive
+                              ? 'var(--accent-primary)'
+                              : 'var(--neon-green)',
                         }}
                       >
-                        <Play className="w-3.5 h-3.5 shrink-0" />
-                        <span>{isActive ? 'Loaded in Arena' : 'Load Skeleton'}</span>
+                        {isLeetcodeLocked ? (
+                          <Lock className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>
+                          {isLeetcodeLocked
+                            ? 'Intermediate+'
+                            : isActive
+                              ? 'Loaded in Arena'
+                              : 'Load Skeleton'}
+                        </span>
                       </button>
                     </div>
                   </article>

@@ -4,13 +4,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  Lock,
   Star,
 } from 'lucide-react';
 import { CAMPAIGNS, getCampaignsForTrack, QUESTION_BANK, TOPIC_CAMPAIGNS } from '../data/campaigns';
 import { useGame } from '../context/GameContext';
 
 export function ModeBar() {
-  const { progress, typingState, selectLevel, openNotes, setActiveModal } = useGame();
+  const { progress, typingState, isLeetcodeLocked, selectLevel, openNotes, setActiveModal } =
+    useGame();
   const { track, lang, levelIndex } = typingState;
 
   const activeMap = getCampaignsForTrack(track);
@@ -82,91 +84,119 @@ export function ModeBar() {
               />
             </div>
 
-            {/* LeetCode Question Dropdown */}
-            <div className="relative flex items-center min-w-0">
-              <select
-                aria-label="Select LeetCode question"
-                title="Select LeetCode question"
-                value={track === 'leetcode' ? String(levelIndex) : ''}
-                onChange={(e) => {
-                  if (e.target.value !== '') {
-                    selectLevel(lang, Number(e.target.value), 'leetcode');
-                  }
-                }}
-                className={`neu-keycap appearance-none rounded-xl pl-3 pr-8 py-2 text-xs sm:text-sm font-semibold cursor-pointer max-w-[165px] sm:max-w-[180px] xl:max-w-[205px] min-h-[40px] truncate ${
-                  track === 'leetcode' ? 'active-lang' : ''
-                }`}
-                style={{
-                  color: track === 'leetcode' ? 'var(--text-primary)' : 'var(--text-muted)',
-                }}
+            {/* LeetCode Question Dropdown (Locked for Rookie stage) */}
+            {isLeetcodeLocked ? (
+              <button
+                type="button"
+                onClick={() => setActiveModal('profile')}
+                aria-label="LeetCode locked for Rookie stage — open profile to switch to Intermediate"
+                title="LeetCode unlocks at Intermediate stage — click to switch stage"
+                className="neu-keycap rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 min-h-[40px] whitespace-nowrap shrink-0 cursor-pointer opacity-80"
+                style={{ color: 'var(--amber-warn)' }}
               >
-                {track !== 'leetcode' && (
-                  <option
-                    value=""
-                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-muted)' }}
-                  >
-                    LeetCode ({currentLevel.tier})
-                  </option>
-                )}
-                {leetcodeTierLevels.map((lvl) => (
-                  <option
-                    key={lvl.index}
-                    value={String(lvl.index)}
-                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
-                  >
-                    {lvl.title}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="w-4 h-4 pointer-events-none absolute right-2.5"
-                style={{ color: track === 'leetcode' ? 'var(--accent-primary)' : 'var(--text-muted)' }}
-                aria-hidden="true"
-              />
-            </div>
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>LeetCode</span>
+              </button>
+            ) : (
+              <div className="relative flex items-center min-w-0">
+                <select
+                  aria-label="Select LeetCode question"
+                  title="Select LeetCode question"
+                  value={track === 'leetcode' ? String(levelIndex) : ''}
+                  onChange={(e) => {
+                    if (e.target.value !== '') {
+                      selectLevel(lang, Number(e.target.value), 'leetcode');
+                    }
+                  }}
+                  className={`neu-keycap appearance-none rounded-xl pl-3 pr-8 py-2 text-xs sm:text-sm font-semibold cursor-pointer max-w-[165px] sm:max-w-[180px] xl:max-w-[205px] min-h-[40px] truncate ${
+                    track === 'leetcode' ? 'active-lang' : ''
+                  }`}
+                  style={{
+                    color: track === 'leetcode' ? 'var(--text-primary)' : 'var(--text-muted)',
+                  }}
+                >
+                  {track !== 'leetcode' && (
+                    <option
+                      value=""
+                      style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-muted)' }}
+                    >
+                      LeetCode ({currentLevel.tier})
+                    </option>
+                  )}
+                  {leetcodeTierLevels.map((lvl) => (
+                    <option
+                      key={lvl.index}
+                      value={String(lvl.index)}
+                      style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+                    >
+                      {lvl.title}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-4 h-4 pointer-events-none absolute right-2.5"
+                  style={{ color: track === 'leetcode' ? 'var(--accent-primary)' : 'var(--text-muted)' }}
+                  aria-hidden="true"
+                />
+              </div>
+            )}
 
-            {/* Question Bank Dropdown */}
-            <div className="relative flex items-center min-w-0">
-              <select
-                aria-label="Select Question Bank problem"
-                title="Select fresh Question Bank problem"
-                value={track === 'bank' ? String(levelIndex) : ''}
-                onChange={(e) => {
-                  if (e.target.value !== '') {
-                    selectLevel(lang, Number(e.target.value), 'bank');
-                  }
-                }}
-                className={`neu-keycap appearance-none rounded-xl pl-3 pr-8 py-2 text-xs sm:text-sm font-semibold cursor-pointer max-w-[165px] sm:max-w-[180px] xl:max-w-[205px] min-h-[40px] truncate ${
-                  track === 'bank' ? 'active-lang' : ''
-                }`}
-                style={{
-                  color: track === 'bank' ? 'var(--neon-green)' : 'var(--text-muted)',
-                }}
+            {/* Question Bank Dropdown (Locked for Rookie stage) */}
+            {isLeetcodeLocked ? (
+              <button
+                type="button"
+                onClick={() => setActiveModal('profile')}
+                aria-label="Question Bank locked for Rookie stage — open profile to switch to Intermediate"
+                title="Question Bank unlocks at Intermediate stage — click to switch stage"
+                className="neu-keycap rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 min-h-[40px] whitespace-nowrap shrink-0 cursor-pointer opacity-80"
+                style={{ color: 'var(--amber-warn)' }}
               >
-                {track !== 'bank' && (
-                  <option
-                    value=""
-                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-muted)' }}
-                  >
-                    Q-Bank ({currentLevel.tier})
-                  </option>
-                )}
-                {bankTierLevels.map((lvl) => (
-                  <option
-                    key={lvl.index}
-                    value={String(lvl.index)}
-                    style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
-                  >
-                    {lvl.title}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="w-4 h-4 pointer-events-none absolute right-2.5"
-                style={{ color: track === 'bank' ? 'var(--neon-green)' : 'var(--text-muted)' }}
-                aria-hidden="true"
-              />
-            </div>
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>Q-Bank</span>
+              </button>
+            ) : (
+              <div className="relative flex items-center min-w-0">
+                <select
+                  aria-label="Select Question Bank problem"
+                  title="Select fresh Question Bank problem"
+                  value={track === 'bank' ? String(levelIndex) : ''}
+                  onChange={(e) => {
+                    if (e.target.value !== '') {
+                      selectLevel(lang, Number(e.target.value), 'bank');
+                    }
+                  }}
+                  className={`neu-keycap appearance-none rounded-xl pl-3 pr-8 py-2 text-xs sm:text-sm font-semibold cursor-pointer max-w-[165px] sm:max-w-[180px] xl:max-w-[205px] min-h-[40px] truncate ${
+                    track === 'bank' ? 'active-lang' : ''
+                  }`}
+                  style={{
+                    color: track === 'bank' ? 'var(--neon-green)' : 'var(--text-muted)',
+                  }}
+                >
+                  {track !== 'bank' && (
+                    <option
+                      value=""
+                      style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-muted)' }}
+                    >
+                      Q-Bank ({currentLevel.tier})
+                    </option>
+                  )}
+                  {bankTierLevels.map((lvl) => (
+                    <option
+                      key={lvl.index}
+                      value={String(lvl.index)}
+                      style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
+                    >
+                      {lvl.title}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-4 h-4 pointer-events-none absolute right-2.5"
+                  style={{ color: track === 'bank' ? 'var(--neon-green)' : 'var(--text-muted)' }}
+                  aria-hidden="true"
+                />
+              </div>
+            )}
           </div>
 
           {/* Earned Stars */}
@@ -218,12 +248,22 @@ export function ModeBar() {
 
           <button
             type="button"
-            onClick={() => setActiveModal('bank')}
-            className="neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px]"
-            style={{ color: 'var(--neon-green)' }}
-            title="Browse all Question Bank problems"
+            onClick={() => setActiveModal(isLeetcodeLocked ? 'profile' : 'bank')}
+            className={`neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] ${
+              isLeetcodeLocked ? 'opacity-80' : ''
+            }`}
+            style={{ color: isLeetcodeLocked ? 'var(--amber-warn)' : 'var(--neon-green)' }}
+            title={
+              isLeetcodeLocked
+                ? 'Question Bank unlocks at Intermediate stage — click to switch stage'
+                : 'Browse all Question Bank problems'
+            }
           >
-            <Layers className="w-3.5 h-3.5" />
+            {isLeetcodeLocked ? (
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+            )}
             <span>Bank</span>
           </button>
 

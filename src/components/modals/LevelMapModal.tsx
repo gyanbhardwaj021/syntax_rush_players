@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, RotateCcw, Star, X } from 'lucide-react';
+import { BookOpen, Lock, RotateCcw, Star, X } from 'lucide-react';
 import { getCampaignsForTrack } from '../../data/campaigns';
 import { LANGUAGE_LIST, LANGUAGE_META_MAP } from '../../data/languageMeta';
 import { useGame } from '../../context/GameContext';
@@ -40,21 +40,31 @@ const TIER_SECTIONS: Array<{
 ];
 
 export function LevelMapModal() {
-  const { activeModal, setActiveModal, progress, typingState, selectLevel, resetProgress, openNotes } =
-    useGame();
+  const {
+    activeModal,
+    setActiveModal,
+    progress,
+    typingState,
+    isLeetcodeLocked,
+    selectLevel,
+    resetProgress,
+    openNotes,
+  } = useGame();
   const [viewLang, setViewLang] = useState<LanguageId>(typingState.lang);
   const [viewTrack, setViewTrack] = useState<PracticeTrack>(
-    typingState.track === 'bank' ? 'topics' : typingState.track,
+    isLeetcodeLocked || typingState.track === 'bank' ? 'topics' : typingState.track,
   );
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     if (activeModal === 'map') {
       setViewLang(typingState.lang);
-      setViewTrack(typingState.track === 'bank' ? 'topics' : typingState.track);
+      setViewTrack(
+        isLeetcodeLocked || typingState.track === 'bank' ? 'topics' : typingState.track,
+      );
       setConfirmReset(false);
     }
-  }, [activeModal, typingState.lang, typingState.track]);
+  }, [activeModal, isLeetcodeLocked, typingState.lang, typingState.track]);
 
   if (activeModal !== 'map') return null;
 
@@ -99,13 +109,26 @@ export function LevelMapModal() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={viewTrack === 'leetcode'}
-                onClick={() => setViewTrack('leetcode')}
-                className={`neu-keycap rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer min-h-[38px] ${
-                  viewTrack === 'leetcode' ? 'active-lang' : ''
-                }`}
+                aria-selected={!isLeetcodeLocked && viewTrack === 'leetcode'}
+                onClick={() => {
+                  if (isLeetcodeLocked) {
+                    setActiveModal('profile');
+                  } else {
+                    setViewTrack('leetcode');
+                  }
+                }}
+                title={
+                  isLeetcodeLocked
+                    ? 'LeetCode unlocks at Intermediate stage — click to switch stage'
+                    : 'View LeetCode Problems'
+                }
+                className={`neu-keycap rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer min-h-[38px] ${
+                  !isLeetcodeLocked && viewTrack === 'leetcode' ? 'active-lang' : ''
+                } ${isLeetcodeLocked ? 'opacity-75' : ''}`}
+                style={isLeetcodeLocked ? { color: 'var(--amber-warn)' } : undefined}
               >
-                LeetCode
+                {isLeetcodeLocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                <span>LeetCode</span>
               </button>
               <button
                 type="button"
@@ -220,7 +243,8 @@ export function LevelMapModal() {
                       className="font-code text-xs"
                       style={{ color: 'var(--text-muted)' }}
                     >
-                      Rounds {section.rangeLabel} · {section.timeLabel}
+                      Rounds {section.rangeLabel} ·{' '}
+                      {viewTrack === 'leetcode' ? 'Untimed' : section.timeLabel}
                     </span>
                   </div>
                   <span
@@ -259,9 +283,12 @@ export function LevelMapModal() {
                           </span>
                           <span
                             className="font-code text-[11px] font-semibold tabular-nums shrink-0"
-                            style={{ color: section.accent }}
+                            style={{
+                              color:
+                                viewTrack === 'leetcode' ? 'var(--text-muted)' : section.accent,
+                            }}
                           >
-                            {lvl.timeLimitSec}s
+                            {viewTrack === 'leetcode' ? 'Untimed' : `${lvl.timeLimitSec}s`}
                           </span>
                         </div>
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { PlayerLeaderboardEntry, PlayerProgress } from '../types/game';
 import { calculateRankRp, countClearedLevels, countTotalStars } from '../utils/formulas';
-import { toUsernameKey } from '../utils/security';
+import { getAccountStorageKey, toUsernameKey } from '../utils/security';
 
 const SUPABASE_CONFIG_STORAGE = 'syntax_rush_supabase_cfg_v1';
 
@@ -148,7 +148,7 @@ export function useSupabaseSync() {
   const upsertProfile = useCallback(
     async (progress: PlayerProgress): Promise<boolean> => {
       if (!client) return false;
-      const usernameKey = toUsernameKey(progress.callsign);
+      const usernameKey = getAccountStorageKey(progress);
       if (!usernameKey) return false;
 
       setSyncing(true);
@@ -164,6 +164,11 @@ export function useSupabaseSync() {
           clearedCount,
         );
 
+        const safeProgressJson: PlayerProgress = {
+          ...progress,
+          passwordHash: '',
+        };
+
         const row: SupabaseRow = {
           username_key: usernameKey,
           callsign: progress.callsign,
@@ -175,7 +180,7 @@ export function useSupabaseSync() {
           cleared_count: clearedCount,
           stars_total: starsTotal,
           rank_rp: rankRp,
-          progress_json: progress,
+          progress_json: safeProgressJson,
           updated_at: new Date().toISOString(),
         };
 
@@ -200,11 +205,9 @@ export function useSupabaseSync() {
     [client],
   );
 
-  const fetchAccountByCallsign = useCallback(
-    async (callsign: string): Promise<SupabaseRow | null> => {
-      if (!client) return null;
-      const usernameKey = toUsernameKey(callsign);
-      if (!usernameKey) return null;
+  const fetchAccountByKey = useCallback(
+    async (usernameKey: string): Promise<SupabaseRow | null> => {
+      if (!client || !usernameKey) return null;
 
       try {
         const { data, error } = await client
@@ -224,6 +227,14 @@ export function useSupabaseSync() {
       }
     },
     [client],
+  );
+
+  const fetchAccountByCallsign = useCallback(
+    async (callsign: string): Promise<SupabaseRow | null> => {
+      const usernameKey = toUsernameKey(callsign);
+      return fetchAccountByKey(usernameKey);
+    },
+    [fetchAccountByKey],
   );
 
   const fetchLeaderboard = useCallback(async (): Promise<PlayerLeaderboardEntry[]> => {
@@ -279,6 +290,7 @@ export function useSupabaseSync() {
       saveConfig,
       clearConfig,
       upsertProfile,
+      fetchAccountByKey,
       fetchAccountByCallsign,
       fetchLeaderboard,
     }),
@@ -292,6 +304,7 @@ export function useSupabaseSync() {
       saveConfig,
       clearConfig,
       upsertProfile,
+      fetchAccountByKey,
       fetchAccountByCallsign,
       fetchLeaderboard,
     ],

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Play, Search, Sparkles, X } from 'lucide-react';
+import { BookOpen, Lock, Play, Search, Sparkles, X } from 'lucide-react';
 import { getCampaignsForTrack, personalizeSnippet } from '../../data/campaigns';
 import { LANGUAGE_LIST, LANGUAGE_META_MAP } from '../../data/languageMeta';
 import { getKnowledgeForTrack } from '../../data/topicKnowledge';
@@ -16,6 +16,7 @@ export function NotesModal() {
     setNotesLang,
     typingState,
     progress,
+    isLeetcodeLocked,
     selectLevel,
   } = useGame();
 
@@ -225,7 +226,8 @@ export function NotesModal() {
                   className="font-code text-xs font-semibold"
                   style={{ color: getTierColor(activeTopicLevel.tier) }}
                 >
-                  {activeTopicLevel.tier} · {activeTopicLevel.timeLimitSec}s
+                  {activeTopicLevel.tier} ·{' '}
+                  {notesTrack === 'topics' ? `${activeTopicLevel.timeLimitSec}s` : 'Untimed'}
                 </span>
               </div>
 
@@ -317,7 +319,7 @@ export function NotesModal() {
                             className="font-code text-[11px] font-semibold whitespace-nowrap shrink-0"
                             style={{ color: getTierColor(lvl.tier) }}
                           >
-                            {lvl.tier} · {lvl.timeLimitSec}s
+                            {lvl.tier} · {notesTrack === 'topics' ? `${lvl.timeLimitSec}s` : 'Untimed'}
                           </span>
                         </div>
 
@@ -353,14 +355,33 @@ export function NotesModal() {
                           <button
                             type="button"
                             onClick={() => {
+                              if (isLeetcodeLocked && notesTrack !== 'topics') {
+                                setActiveModal('profile');
+                                return;
+                              }
                               selectLevel(notesLang, lvl.index, notesTrack);
                               setActiveModal(null);
                             }}
                             className="neu-keycap rounded-lg px-2.5 py-1 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                            style={{ color: 'var(--neon-green)' }}
+                            style={{
+                              color:
+                                isLeetcodeLocked && notesTrack !== 'topics'
+                                  ? 'var(--amber-warn)'
+                                  : 'var(--neon-green)',
+                            }}
                           >
-                            <Play className="w-3 h-3" />
-                            <span>{isCurrent ? 'Resume' : 'Practice'}</span>
+                            {isLeetcodeLocked && notesTrack !== 'topics' ? (
+                              <Lock className="w-3 h-3" />
+                            ) : (
+                              <Play className="w-3 h-3" />
+                            )}
+                            <span>
+                              {isLeetcodeLocked && notesTrack !== 'topics'
+                                ? 'Intermediate+'
+                                : isCurrent
+                                  ? 'Resume'
+                                  : 'Practice'}
+                            </span>
                           </button>
                         </div>
                       </div>

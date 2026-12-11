@@ -1,10 +1,29 @@
 import 'dotenv/config';
 import { execFile } from 'child_process';
+import crypto from 'node:crypto';
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
+import {
+  SESSION_COOKIE_NAME,
+  STATE_COOKIE_NAME,
+  consumeOAuthState,
+  createOAuthState,
+  createPkceChallenge,
+  deleteSessionData,
+  getRedirectUri,
+  getSessionData,
+  hashPasswordScrypt,
+  isAllowedRequestOrigin,
+  renderOAuthCallbackHtml,
+  saveSessionData,
+  verifyPasswordScrypt,
+  type OAuthProviderId,
+  type OAuthUserProfile,
+} from './server/oauthHelpers.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -182,7 +201,24 @@ async function pickAvailableGroqModel(apiKey: string, excludeModel: string): Pro
 
 async function startServer() {
   const app = express();
+  // Trust Nginx reverse proxy TLS termination so Secure + SameSite=None cookies work inside preview iframe
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '256kb' }));
+  app.use(cookieParser());
+
+  const BASE_COOKIE_OPTIONS = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none' as const,
+    path: '/',
+  };
+
+  const STATE_COOKIE_BASE = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none' as const,
+    path: '/auth/callback',
+  };
 
   app.get('/api/config', (_req, res) => {
     const supabaseUrl = (
@@ -199,6 +235,280 @@ async function startServer() {
     ).trim();
 
     res.json({ supabaseUrl, supabaseAnonKey });
+  });
+
+  // Server-side scrypt password hashing & verification
+  app.post('/api/auth/password/hash', async (req, res) => {
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (password.length < 4 || password.length > 128) {
+      res.status(400).json({ error: 'Password must be between 4 and 128 characters.' });
+      return;
+    }
+    try {
+      const hash = await hashPasswordScrypt(password);
+      res.json({ hash });
+    } catch {
+      res.status(500).json({ error: 'Password hashing failed.' });
+    }
+  });
+
+  app.post('/api/auth/password/verify', async (req, res) => {
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const hash = typeof req.body?.hash === 'string' ? req.body.hash : '';
+    if (!password || !hash) {
+      res.status(400).json({ valid: false });
+      return;
+    }
+    try {
+      const valid = await verifyPasswordScrypt(password, hash);
+      res.json({ valid });
+    } catch {
+      res.status(500).json({ valid: false });
+    }
+  });
+
+  // OAuth 2.0 URL generator (Google & GitHub)
+  app.get('/api/auth/url', (req, res) => {
+    const rawProvider = typeof req.query['provider'] === 'string' ? req.query['provider'] : '';
+    if (rawProvider !== 'google' && rawProvider !== 'github') {
+      res.status(400).json({ error: 'Unsupported OAuth provider.' });
+      return;
+    }
+    const provider: OAuthProviderId = rawProvider;
+    const redirectUri = getRedirectUri('/auth/callback');
+
+    if (provider === 'google') {
+      const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
+      const clientSecret = (process.env['GOOGLE_CLIENT_SECRET'] || '').trim();
+      if (!clientId || !clientSecret) {
+        res.status(500).json({
+          error: 'Google OAuth is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Settings > Secrets.',
+        });
+        return;
+      }
+
+      const { state, nonce, codeVerifier } = createOAuthState('google', true);
+      res.cookie(STATE_COOKIE_NAME, nonce, {
+        ...STATE_COOKIE_BASE,
+        maxAge: 10 * 60 * 1000,
+      });
+
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'openid email profile',
+        state,
+        code_challenge: createPkceChallenge(codeVerifier || ''),
+        code_challenge_method: 'S256',
+        prompt: 'select_account',
+      });
+      res.json({ url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` });
+      return;
+    }
+
+    const clientId = (process.env['GITHUB_CLIENT_ID'] || '').trim();
+    const clientSecret = (process.env['GITHUB_CLIENT_SECRET'] || '').trim();
+    if (!clientId || !clientSecret) {
+      res.status(500).json({
+        error: 'GitHub OAuth is not configured yet. Add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const { state, nonce } = createOAuthState('github', false);
+    res.cookie(STATE_COOKIE_NAME, nonce, {
+      ...STATE_COOKIE_BASE,
+      maxAge: 10 * 60 * 1000,
+    });
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'read:user user:email',
+      state,
+    });
+    res.json({ url: `https://github.com/login/oauth/authorize?${params.toString()}` });
+  });
+
+  // OAuth 2.0 callback handler (registered both with and without trailing slash)
+  app.get(['/auth/callback', '/auth/callback/'], async (req, res) => {
+    const error = typeof req.query['error'] === 'string' ? req.query['error'] : undefined;
+    const code = typeof req.query['code'] === 'string' ? req.query['code'] : undefined;
+    const state = typeof req.query['state'] === 'string' ? req.query['state'] : undefined;
+    const stateNonce = req.cookies?.[STATE_COOKIE_NAME] as string | undefined;
+
+    res.clearCookie(STATE_COOKIE_NAME, STATE_COOKIE_BASE);
+
+    const pending = consumeOAuthState(state, stateNonce);
+    if (error || !code || !pending) {
+      res
+        .status(400)
+        .type('html')
+        .send(renderOAuthCallbackHtml(false, error || 'Invalid or expired OAuth state'));
+      return;
+    }
+
+    try {
+      const redirectUri = getRedirectUri('/auth/callback');
+      let accessToken = '';
+      let profile: OAuthUserProfile;
+
+      if (pending.provider === 'google') {
+        const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            client_id: (process.env['GOOGLE_CLIENT_ID'] || '').trim(),
+            client_secret: (process.env['GOOGLE_CLIENT_SECRET'] || '').trim(),
+            code,
+            redirect_uri: redirectUri,
+            code_verifier: pending.codeVerifier || '',
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+
+        const tokenData = await safeJsonResponse<{
+          access_token?: string;
+          error?: string;
+          error_description?: string;
+        }>(tokenResp);
+
+        if (!tokenResp.ok || !tokenData?.access_token) {
+          throw new Error(tokenData?.error_description || tokenData?.error || 'Google token exchange failed');
+        }
+
+        accessToken = tokenData.access_token;
+        const userResp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          signal: AbortSignal.timeout(10000),
+        });
+        const userData = await safeJsonResponse<{
+          sub?: string;
+          name?: string;
+          email?: string;
+        }>(userResp);
+
+        if (!userResp.ok || !userData?.sub) {
+          throw new Error('Failed to fetch Google user profile');
+        }
+
+        const fallbackName = userData.email ? userData.email.split('@')[0] : 'GoogleCoder';
+        profile = {
+          provider: 'google',
+          providerId: String(userData.sub),
+          callsign: (userData.name || fallbackName).trim().replace(/\s+/g, ' ').slice(0, 24),
+          email: (userData.email || '').trim(),
+        };
+      } else {
+        const tokenResp = await fetch('https://github.com/login/oauth/access_token', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            client_id: (process.env['GITHUB_CLIENT_ID'] || '').trim(),
+            client_secret: (process.env['GITHUB_CLIENT_SECRET'] || '').trim(),
+            code,
+            redirect_uri: redirectUri,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+
+        const tokenData = await safeJsonResponse<{
+          access_token?: string;
+          error?: string;
+          error_description?: string;
+        }>(tokenResp);
+
+        if (!tokenResp.ok || !tokenData?.access_token) {
+          throw new Error(tokenData?.error_description || tokenData?.error || 'GitHub token exchange failed');
+        }
+
+        accessToken = tokenData.access_token;
+        const userResp = await fetch('https://api.github.com/user', {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'SYNTAX-RUSH',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+        const userData = await safeJsonResponse<{
+          id?: number;
+          login?: string;
+          name?: string;
+          email?: string | null;
+        }>(userResp);
+
+        if (!userResp.ok || !userData?.id) {
+          throw new Error('Failed to fetch GitHub user profile');
+        }
+
+        let resolvedEmail = (userData.email || '').trim();
+        if (!resolvedEmail) {
+          const emailResp = await fetch('https://api.github.com/user/emails', {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              Accept: 'application/vnd.github+json',
+              'User-Agent': 'SYNTAX-RUSH',
+            },
+            signal: AbortSignal.timeout(8000),
+          }).catch(() => null);
+
+          if (emailResp?.ok) {
+            const emails = await safeJsonResponse<Array<{ email: string; primary: boolean }>>(emailResp);
+            const primary = emails?.find((e) => e.primary) ?? emails?.[0];
+            if (primary?.email) resolvedEmail = primary.email;
+          }
+        }
+
+        profile = {
+          provider: 'github',
+          providerId: String(userData.id),
+          callsign: (userData.login || userData.name || 'GitHubCoder').trim().replace(/\s+/g, ' ').slice(0, 24),
+          email: resolvedEmail,
+        };
+      }
+
+      const sessionId = crypto.randomBytes(32).toString('hex');
+      saveSessionData(sessionId, accessToken, profile);
+      res.cookie(SESSION_COOKIE_NAME, sessionId, {
+        ...BASE_COOKIE_OPTIONS,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+      res.type('html').send(renderOAuthCallbackHtml(true));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Token exchange failed';
+      res.status(500).type('html').send(renderOAuthCallbackHtml(false, msg));
+    }
+  });
+
+  app.get('/api/auth/status', (req, res) => {
+    const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    const session = getSessionData(sid);
+    res.json({
+      connected: Boolean(session),
+      user: session?.user ?? null,
+    });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    if (!isAllowedRequestOrigin(req.headers.origin)) {
+      res.status(403).json({ error: 'Forbidden origin' });
+      return;
+    }
+    const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    deleteSessionData(sid);
+    res.clearCookie(SESSION_COOKIE_NAME, BASE_COOKIE_OPTIONS);
+    res.json({ ok: true });
   });
 
   app.post('/api/coach', async (req, res) => {

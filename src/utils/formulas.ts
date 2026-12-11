@@ -16,19 +16,19 @@ export const TYPING_SKILL_STAGES: Array<{
     id: 'rookie',
     label: 'Rookie',
     tagline: 'New to code typing',
-    timerRule: 'No countdown timer even in Topics — learn syntax stress-free.',
+    timerRule: 'No timer anywhere · LeetCode & Q-Bank stay locked until Intermediate stage.',
   },
   {
     id: 'intermediate',
     label: 'Intermediate',
     tagline: 'Comfortable with basics',
-    timerRule: 'Countdown timer active in Topics · Untimed in LeetCode & Q-Bank.',
+    timerRule: 'Timer active in Topics · Unlocks untimed LeetCode & Q-Bank.',
   },
   {
     id: 'pro',
     label: 'Pro',
     tagline: 'Speed-focused developer',
-    timerRule: 'Countdown timer always active across Topics, LeetCode & Q-Bank.',
+    timerRule: 'Timer active in Topics · LeetCode & Q-Bank stay untimed.',
   },
 ];
 
@@ -36,10 +36,9 @@ export function isTimerEnabledForTrack(
   skill: TypingSkillLevel | undefined,
   track: PracticeTrack,
 ): boolean {
+  if (track !== 'topics') return false;
   const stage = skill ?? 'intermediate';
-  if (stage === 'rookie') return false;
-  if (stage === 'pro') return true;
-  return track === 'topics';
+  return stage !== 'rookie';
 }
 
 export function calculateLiveWpm(correctKeystrokes: number, elapsedSeconds: number): number {

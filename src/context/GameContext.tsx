@@ -9,7 +9,13 @@ import type {
 } from '../types/game';
 import { QUESTION_BANK } from '../data/questionBank';
 import { calculateRankRp, countClearedLevels, countTotalStars } from '../utils/formulas';
-import { hashSecret, normalizeCallsign, toUsernameKey, verifySecret } from '../utils/security';
+import {
+  getAccountStorageKey,
+  hashPasswordSecure,
+  normalizeCallsign,
+  toUsernameKey,
+  verifyPasswordSecure,
+} from '../utils/security';
 import { useArcadeSynth } from '../hooks/useArcadeSynth';
 import { useSupabaseSync } from '../hooks/useSupabaseSync';
 import { useAiCoach } from '../hooks/useAiCoach';
@@ -181,6 +187,7 @@ interface GameContextValue {
   setGateTab: (tab: 'login' | 'signup') => void;
   openAuthGate: (tab?: 'login' | 'signup') => void;
   setTypingSkill: (skill: TypingSkillLevel) => void;
+  isLeetcodeLocked: boolean;
   notesLang: LanguageId;
   setNotesLang: (lang: LanguageId) => void;
   openNotes: (lang?: LanguageId) => void;
@@ -199,6 +206,7 @@ interface GameContextValue {
   resetProgress: () => void;
   loginAccount: (callsign: string, secret: string) => Promise<{ ok: boolean; error?: string }>;
   signUpAccount: (callsign: string, secret: string) => Promise<{ ok: boolean; error?: string }>;
+  completeOAuthLogin: () => Promise<{ ok: boolean; error?: string }>;
   enterGuestMode: () => void;
   logoutAndLock: () => void;
   supabase: ReturnType<typeof useSupabaseSync>;
@@ -237,6 +245,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     isConfigured: supabaseConfigured,
     config: supabaseConfig,
     upsertProfile: upsertSupabaseProfile,
+    fetchAccountByKey: fetchSupabaseAccountByKey,
     fetchAccountByCallsign: fetchSupabaseAccount,
     fetchLeaderboard: fetchSupabaseLeaderboard,
   } = supabase;
@@ -296,7 +305,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setProgress(nextProgress);
       if (guest) return;
 
-      const key = toUsernameKey(nextProgress.callsign);
+      const key = getAccountStorageKey(nextProgress);
       if (!key) return;
       setAccounts((prev) => {
         const updated = { ...prev, [key]: nextProgress };
@@ -402,7 +411,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         };
 
         if (!isGuestSession) {
-          const key = toUsernameKey(updated.callsign);
+          const key = getAccountStorageKey(updated);
           if (key) {
             setAccounts((accPrev) => {
               const nextAccounts = { ...accPrev, [key]: updated };
@@ -433,9 +442,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const aiCoach = useAiCoach(progress.runHistory, engine.typingState.lang);
 
+  const isLeetcodeLocked = (progress.typingSkill ?? 'intermediate') === 'rookie';
+
   const selectLanguage = useCallback(
     (lang: LanguageId) => {
-      const curTrack = engine.typingState.track;
+      const curTrack =
+        isLeetcodeLocked && engine.typingState.track !== 'topics'
+          ? 'topics'
+          : engine.typingState.track;
       if (curTrack === 'bank') {
         engine.loadLevel(lang, 0, undefined, 'bank');
         return;
@@ -448,14 +462,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const targetIndex = Math.min(29, progress.unlocked[lang] || 0);
       engine.loadLevel(lang, targetIndex, undefined, 'leetcode');
     },
-    [engine, progress.topicUnlocked, progress.unlocked],
+    [engine, isLeetcodeLocked, progress.topicUnlocked, progress.unlocked],
   );
 
   const selectLevel = useCallback(
     (lang: LanguageId, levelIndex: number, trackOverride?: PracticeTrack) => {
+      const targetTrack = trackOverride ?? engine.typingState.track;
+      if (isLeetcodeLocked && targetTrack !== 'topics') {
+        setActiveModal('profile');
+        return;
+      }
       engine.loadLevel(lang, levelIndex, undefined, trackOverride);
     },
-    [engine],
+    [engine, isLeetcodeLocked],
   );
 
   const toggleSound = useCallback(() => {
@@ -496,6 +515,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     (skill: TypingSkillLevel) => {
       const next = { ...progress, typingSkill: skill };
       persistProgress(next, isGuestSession);
+      if (skill === 'rookie' && engine.typingState.track !== 'topics') {
+        const activeLang = engine.typingState.lang;
+        const topicIdx = Math.min(29, progress.topicUnlocked?.[activeLang] || 0);
+        engine.loadLevel(activeLang, topicIdx, undefined, 'topics');
+        return;
+      }
       if (engine.typingState.startTimeMs !== null) {
         engine.retryLevel();
       }
@@ -530,10 +555,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const passwordHash = hashSecret(callsign, secret);
-      const fresh = createBlankProgress(callsign, passwordHash);
-      fresh.soundEnabled = progress.soundEnabled;
-      fresh.crtEnabled = progress.crtEnabled;
+      const passwordHash = await hashPasswordSecure(secret);
+      const fresh: PlayerProgress = {
+        ...createBlankProgress(callsign, passwordHash),
+        authProvider: 'local',
+        soundEnabled: progress.soundEnabled,
+        crtEnabled: progress.crtEnabled,
+      };
 
       const nextAccounts = { ...accounts, [key]: fresh };
       setAccounts(nextAccounts);
@@ -578,7 +606,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         if (cloudRow) {
           const restored: PlayerProgress =
             cloudRow.progress_json && cloudRow.progress_json.callsign
-              ? normalizeProgress(cloudRow.progress_json)
+              ? normalizeProgress({ ...cloudRow.progress_json, passwordHash: cloudRow.password_hash })
               : {
                   ...createBlankProgress(cloudRow.callsign, cloudRow.password_hash),
                   totalScore: cloudRow.total_score,
@@ -594,8 +622,20 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Account not found. Sign Up to claim this Coder Name.' };
       }
 
-      if (!verifySecret(found.callsign, secret, found.passwordHash)) {
+      const validPassword = await verifyPasswordSecure(found.callsign, secret, found.passwordHash);
+      if (!validPassword) {
         return { ok: false, error: 'Incorrect Password / PIN for this Coder Name.' };
+      }
+
+      if (!found.passwordHash.startsWith('scrypt$') && !found.passwordHash.startsWith('pbkdf2$')) {
+        try {
+          found = { ...found, passwordHash: await hashPasswordSecure(secret) };
+          if (supabaseConfigured) {
+            void upsertSupabaseProfile(found);
+          }
+        } catch {
+          // Keep legacy hash if upgrade fails
+        }
       }
 
       const nextAccounts = { ...accounts, [key]: found };
@@ -608,7 +648,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setIsLocked(false);
       setActiveModal(null);
       const activeLang = engine.typingState.lang;
-      const activeTrack = engine.typingState.track;
+      const isFoundRookie = (found.typingSkill ?? 'intermediate') === 'rookie';
+      const activeTrack =
+        isFoundRookie && engine.typingState.track !== 'topics'
+          ? 'topics'
+          : engine.typingState.track;
       const startIdx =
         activeTrack === 'bank'
           ? 0
@@ -620,8 +664,118 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true };
     },
-    [accounts, engine, fetchSupabaseAccount, supabaseConfigured],
+    [accounts, engine, fetchSupabaseAccount, supabaseConfigured, upsertSupabaseProfile],
   );
+
+  const completeOAuthLogin = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const statusRes = await fetch('/api/auth/status', { credentials: 'include' });
+      if (!statusRes.ok) {
+        return { ok: false, error: 'Unable to verify OAuth session.' };
+      }
+      const statusData = (await statusRes.json()) as {
+        connected?: boolean;
+        user?: {
+          provider: 'google' | 'github';
+          providerId: string;
+          callsign: string;
+          email: string;
+        } | null;
+      };
+      if (!statusData.connected || !statusData.user) {
+        return { ok: false, error: 'OAuth sign-in was not completed.' };
+      }
+
+      const oauthUser = statusData.user;
+      const oauthKey = `${oauthUser.provider}_${oauthUser.providerId}`
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '');
+
+      let found = accounts[oauthKey] || null;
+      let isNewAccount = false;
+
+      if (!found && supabaseConfigured) {
+        const cloudRow = await fetchSupabaseAccountByKey(oauthKey);
+        if (cloudRow) {
+          found =
+            cloudRow.progress_json && cloudRow.progress_json.callsign
+              ? normalizeProgress({
+                  ...cloudRow.progress_json,
+                  authProvider: oauthUser.provider,
+                  oauthKey,
+                  email: oauthUser.email || cloudRow.progress_json.email,
+                })
+              : {
+                  ...createBlankProgress(cloudRow.callsign, cloudRow.password_hash),
+                  authProvider: oauthUser.provider,
+                  oauthKey,
+                  email: oauthUser.email,
+                  totalScore: cloudRow.total_score,
+                  bestWpm: cloudRow.best_wpm,
+                  bestAccuracy: cloudRow.best_accuracy,
+                  bestStreak: cloudRow.best_streak,
+                };
+        }
+      }
+
+      if (!found) {
+        isNewAccount = true;
+        const safeCallsign = normalizeCallsign(oauthUser.callsign) || 'Coder';
+        found = {
+          ...createBlankProgress(safeCallsign, ''),
+          authProvider: oauthUser.provider,
+          oauthKey,
+          email: oauthUser.email,
+          soundEnabled: progress.soundEnabled,
+          crtEnabled: progress.crtEnabled,
+        };
+        if (supabaseConfigured) {
+          await upsertSupabaseProfile(found);
+        }
+      }
+
+      const nextAccounts = { ...accounts, [oauthKey]: found };
+      setAccounts(nextAccounts);
+      saveAccountsRegistry(nextAccounts);
+      window.localStorage.setItem(ACTIVE_SESSION_KEY, oauthKey);
+
+      setProgress(found);
+      setIsGuestSession(false);
+      setIsLocked(false);
+      setActiveModal(isNewAccount ? 'skill' : null);
+
+      const activeLang = isNewAccount ? 'python' : engine.typingState.lang;
+      const isFoundRookie = (found.typingSkill ?? 'intermediate') === 'rookie';
+      const activeTrack =
+        isNewAccount || (isFoundRookie && engine.typingState.track !== 'topics')
+          ? 'topics'
+          : engine.typingState.track;
+      const startIdx = isNewAccount
+        ? 0
+        : activeTrack === 'bank'
+          ? 0
+          : activeTrack === 'topics'
+            ? found.topicUnlocked?.[activeLang] || 0
+            : found.unlocked[activeLang] || 0;
+      engine.loadLevel(activeLang, startIdx, found.callsign, activeTrack);
+      setAuthRefreshSeq((n) => n + 1);
+
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'OAuth login failed.',
+      };
+    }
+  }, [
+    accounts,
+    engine,
+    fetchSupabaseAccountByKey,
+    progress.crtEnabled,
+    progress.soundEnabled,
+    supabaseConfigured,
+    upsertSupabaseProfile,
+  ]);
 
   const enterGuestMode = useCallback(() => {
     window.localStorage.removeItem(ACTIVE_SESSION_KEY);
@@ -637,6 +791,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   const logoutAndLock = useCallback(() => {
     window.localStorage.removeItem(ACTIVE_SESSION_KEY);
+    void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
     setProgress((prev) => {
       const guest = createBlankProgress('Guest Rookie', '');
       guest.soundEnabled = prev.soundEnabled;
@@ -823,6 +978,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setGateTab,
     openAuthGate,
     setTypingSkill,
+    isLeetcodeLocked,
     notesLang,
     setNotesLang,
     openNotes,
@@ -841,6 +997,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     resetProgress,
     loginAccount,
     signUpAccount,
+    completeOAuthLogin,
     enterGuestMode,
     logoutAndLock,
     supabase,

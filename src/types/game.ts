@@ -46,6 +46,9 @@ export interface RunHistoryItem {
 export interface PlayerProgress {
   callsign: string;
   passwordHash: string;
+  authProvider?: 'local' | 'google' | 'github';
+  oauthKey?: string;
+  email?: string;
   typingSkill?: TypingSkillLevel;
   soundEnabled: boolean;
   crtEnabled: boolean; // true = Light Ceramic Soft UI, false = Dark Obsidian
